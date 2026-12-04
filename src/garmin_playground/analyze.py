@@ -80,7 +80,6 @@ def report(store: Store, activity_id: int | None = None) -> tuple[str, str]:
             md.append(f"- Eficiencia (velocidad/FC): **{(eff_now / eff_prev - 1) * 100:+.1f}%**")
     else:
         md.append("_Sin actividades comparables previas todavía._")
-    sp = store.splits / f"{a['activityId']}.json"
-    if sp.exists():
-        md += ["", "_Splits disponibles en data/splits para análisis a profundidad._"]
+    if (store.fit / f"{a['activityId']}.zip").exists():
+        md += ["", "_Archivo FIT disponible en data/fit para análisis a profundidad (FC, ritmo, altitud)._"]
     return f"{a.get('startTimeLocal','')[:10]}_{a['activityId']}.md", "\n".join(md) + "\n"

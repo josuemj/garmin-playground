@@ -22,8 +22,8 @@ class Fake:
         self.detail_calls += 1
         return {"id": i}
 
-    def activity_splits(self, i):
-        return {"id": i}
+    def download_fit(self, i):
+        return b"PK-fake"
 
 
 def test_export_idempotent_and_week_skip(tmp_path):

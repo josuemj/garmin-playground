@@ -12,7 +12,7 @@ pytest
 ## Uso
 | Comando | Qué hace |
 |---|---|
-| `garmin export --from 2026-01-01 --to 2026-11-30 --weight` | Exporta todo el rango (resumen + detalle + splits + peso). Idempotente. |
+| `garmin export --from 2026-01-01 --to 2026-11-30 --weight` | Exporta todo el rango (resumen + detalle JSON + archivo FIT con series + peso). Idempotente. |
 | `garmin latest` | Tras un run: baja lo reciente, compara con actividades similares y guarda `reports/<fecha>_<id>.md` |
 | `garmin analyze [--id N]` | Reanaliza una actividad ya exportada |
 | `garmin sync-week` | Job semanal: si la semana ya está completa, **no exporta nada** |

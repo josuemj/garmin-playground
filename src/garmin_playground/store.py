@@ -10,8 +10,8 @@ class Store:
         self.root = Path(root)
         self.summaries = self.root / "activities"
         self.details = self.root / "details"
-        self.splits = self.root / "splits"
-        for d in (self.summaries, self.details, self.splits):
+        self.fit = self.root / "fit"
+        for d in (self.summaries, self.details, self.fit):
             d.mkdir(parents=True, exist_ok=True)
 
     def _w(self, path: Path, obj) -> None:
@@ -21,7 +21,7 @@ class Store:
         return {int(p.stem) for p in self.summaries.glob("*.json")}
 
     def has_details(self, aid: int) -> bool:
-        return (self.details / f"{aid}.json").exists()
+        return (self.details / f"{aid}.json").exists() and (self.fit / f"{aid}.zip").exists()
 
     def save_summary(self, a: dict) -> None:
         self._w(self.summaries / f"{a['activityId']}.json", a)
@@ -29,12 +29,12 @@ class Store:
     def save_details(self, aid: int, d: dict) -> None:
         self._w(self.details / f"{aid}.json", d)
 
-    def save_splits(self, aid: int, d: dict) -> None:
-        self._w(self.splits / f"{aid}.json", d)
+    def save_fit(self, aid: int, blob: bytes) -> None:
+        (self.fit / f"{aid}.zip").write_bytes(blob)
 
     def load_summaries(self) -> list[dict]:
         out = [json.loads(p.read_text()) for p in self.summaries.glob("*.json")]
         return sorted(out, key=lambda a: a.get("startTimeLocal", ""))
 
-    def save_weight(self, w: dict) -> None:
+    def save_weight(self, w: list) -> None:
         self._w(self.root / "weight.json", w)

@@ -35,9 +35,9 @@ def export_range(client: GarminClient, store: Store, start: date, end: date,
             d = client.activity_details(aid)
             if d:
                 store.save_details(aid, d)
-            s = client.activity_splits(aid)
-            if s:
-                store.save_splits(aid, s)
+            f = client.download_fit(aid)
+            if f:
+                store.save_fit(aid, f)
         if is_new:
             res.new += 1
     res.skipped = res.new == 0

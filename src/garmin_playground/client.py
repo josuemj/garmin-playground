@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import random
 import time
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Iterator
 
 import requests
 
-PAGE = 100
+PAGE = 99  # default/max documentado de la Personal API
 
 
 class GarminError(RuntimeError):
@@ -37,7 +37,7 @@ class GarminClient:
             time.sleep(wait)
         self._last = time.monotonic()
 
-    def _get(self, path: str, params: dict | None = None, retries: int = 5) -> Any:
+    def _get(self, path: str, params: dict | None = None, retries: int = 5, raw: bool = False) -> Any:
         url = f"{self.base}{path}"
         for attempt in range(retries):
             self._throttle()
@@ -53,6 +53,8 @@ class GarminClient:
                 return None
             if not r.ok:
                 raise GarminError(f"HTTP {r.status_code} en {path}: {r.text[:300]!r}")
+            if raw:
+                return r.content
             try:
                 return r.json()
             except ValueError:
@@ -66,6 +68,7 @@ class GarminClient:
             page = self._get("/activitylist-service/activities/search/activities", {
                 "start": offset, "limit": PAGE,
                 "startDate": start.isoformat(), "endDate": end.isoformat(),
+                "sortOrder": "asc",
             }) or []
             yield from page
             if len(page) < PAGE:
@@ -73,12 +76,21 @@ class GarminClient:
             offset += PAGE
 
     def activity_details(self, activity_id: int) -> dict | None:
-        return self._get(f"/activity-service/activity/{activity_id}/details",
-                         {"maxChartSize": 2000, "maxPolylineSize": 4000})
+        """Resumen + metadata + splits resumidos (JSON)."""
+        return self._get(f"/activity-service/activity/{activity_id}")
 
-    def activity_splits(self, activity_id: int) -> dict | None:
-        return self._get(f"/activity-service/activity/{activity_id}/splits")
+    def download_fit(self, activity_id: int) -> bytes | None:
+        """Archivo original (zip con .fit): contiene las series de FC, ritmo, altitud, GPS."""
+        return self._get(f"/download-service/files/activity/{activity_id}", raw=True)
 
-    def weight(self, start: date, end: date) -> dict | None:
-        return self._get("/weight-service/weight/dateRange",
-                         {"startDate": start.isoformat(), "endDate": end.isoformat()})
+    def weight(self, start: date, end: date) -> list | None:
+        """Entradas de peso; la API limita a 364 días por llamada."""
+        out: list = []
+        cur = start
+        while cur <= end:
+            stop = min(cur + timedelta(days=363), end)
+            chunk = self._get(f"/weight-service/weight/all/{cur.isoformat()}/{stop.isoformat()}")
+            if chunk:
+                out.extend(chunk)
+            cur = stop + timedelta(days=1)
+        return out
