@@ -38,7 +38,7 @@ def _main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="garmin")
     sub = p.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("export", help="Exporta un rango de fechas")
-    e.add_argument("--from", dest="start", type=_d, default=date(2026, 1, 1))
+    e.add_argument("--from", dest="start", type=_d, default=date(2025, 1, 1))
     e.add_argument("--to", dest="end", type=_d, default=date(2026, 11, 30))
     e.add_argument("--no-details", action="store_true")
     e.add_argument("--weight", action="store_true", help="Incluye peso")

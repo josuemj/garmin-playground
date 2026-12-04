@@ -32,6 +32,8 @@ def export_range(client: GarminClient, store: Store, start: date, end: date,
         if is_new or force:
             store.save_summary(a)
         if details and (is_new or force or not store.has_details(aid)):
+            print(f"[{res.listed}] {str(a.get('startTimeLocal',''))[:10]} "
+                  f"{a.get('activityName','')} ({aid})", flush=True)
             d = client.activity_details(aid)
             if d:
                 store.save_details(aid, d)
