@@ -5,7 +5,7 @@ POC local para exportar y analizar mis datos de Garmin, base para un agente de r
 ## Setup
 ```bash
 pip install -e ".[dev]"
-cp .env.example .env   # pega GARMIN_BEARER_TOKEN
+cp .env.example .env   # pega GARMIN_API_KEY (Garmin Personal API)
 pytest
 ```
 
@@ -20,6 +20,6 @@ pytest
 ## Automatización
 - `latest-activity.yml`: cada 2 h (o manual) corre `garmin latest`.
 - `weekly-export.yml`: lunes, `sync_week` de la semana pasada y la actual; solo exporta lo faltante.
-- Secret requerido: `GARMIN_BEARER_TOKEN`.
+- Secret requerido: `GARMIN_API_KEY` (el token se renueva solo en cada corrida).
 
-> ⚠️ `data/` contiene GPS y salud: mantén el repo **privado**. El bearer token expira; si ves 401, renuévalo.
+> ⚠️ `data/` contiene GPS y salud: mantén el repo **privado**. El token dura 24 h, pero con `GARMIN_API_KEY` se renueva solo.

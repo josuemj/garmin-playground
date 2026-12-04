@@ -20,7 +20,7 @@ class RateLimited(GarminError):
 
 
 class GarminClient:
-    def __init__(self, token: str, base: str = "https://connectapi.garmin.com",
+    def __init__(self, token: str, base: str = "https://personal.connectapi.garmin.com",
                  session: requests.Session | None = None, min_interval: float = 1.0):
         self.base = base.rstrip("/")
         self.min_interval = min_interval
@@ -28,9 +28,7 @@ class GarminClient:
         self.s = session or requests.Session()
         self.s.headers.update({
             "Authorization": f"Bearer {token}",
-            "User-Agent": "GCM-iOS-5.7.2.1",
             "Accept": "application/json",
-            "NK": "NT",
         })
 
     def _throttle(self) -> None:

@@ -15,7 +15,7 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -e .
       - env:
-          GARMIN_BEARER_TOKEN: ${{ secrets.GARMIN_BEARER_TOKEN }}
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
         run: garmin latest
       - run: |
           git config user.name "garmin-bot"; git config user.email "bot@users.noreply.github.com"

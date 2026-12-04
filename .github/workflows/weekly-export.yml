@@ -15,7 +15,7 @@ jobs:
       - run: pip install -e .
       - name: Sync (omite si todo ya fue exportado)
         env:
-          GARMIN_BEARER_TOKEN: ${{ secrets.GARMIN_BEARER_TOKEN }}
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
         run: |
           python - <<'PY'
           from datetime import date, timedelta

@@ -69,3 +69,28 @@ def test_client_retries_then_raises(monkeypatch):
     with pytest.raises(cl.RateLimited):
         c.activity_details(1)
     assert S.n == 5
+
+
+def test_api_key_exchange_plain_text(monkeypatch):
+    import requests
+    from garmin_playground import config
+
+    class R:
+        ok = True
+        text = "eyJ.fake.jwt\n"
+
+        def json(self):
+            raise ValueError
+
+    seen = {}
+
+    def post(url, headers, timeout):
+        seen.update(url=url, h=headers)
+        return R()
+
+    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setenv("GARMIN_API_KEY", "ApiKey GCDC_x")
+    monkeypatch.setattr(config, "load_dotenv", lambda *a, **k: None)
+    assert config.get_token() == "eyJ.fake.jwt"
+    assert seen["h"]["Authorization"] == "ApiKey GCDC_x"
+    assert seen["url"].startswith("https://personal.connectapi.garmin.com/personalapitoken-service")
