@@ -43,6 +43,7 @@ def _main(argv: list[str] | None = None) -> None:
     e.add_argument("--no-details", action="store_true")
     e.add_argument("--weight", action="store_true", help="Incluye peso")
     e.add_argument("--force", action="store_true")
+    sub.add_parser("check", help="Diagnostica token y cabeceras (no imprime el token)")
     sub.add_parser("sync-week", help="Job semanal: exporta solo si falta algo")
     sub.add_parser("latest", help="Baja lo reciente y analiza la última actividad")
     a = sub.add_parser("analyze", help="Analiza una actividad ya exportada")
@@ -50,7 +51,9 @@ def _main(argv: list[str] | None = None) -> None:
     args = p.parse_args(argv)
     store = Store(config.DATA_DIR)
 
-    if args.cmd == "export":
+    if args.cmd == "check":
+        _check()
+    elif args.cmd == "export":
         c = _client()
         print(export_range(c, store, args.start, args.end,
                            details=not args.no_details, force=args.force))
@@ -68,3 +71,28 @@ def _main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def _check() -> None:
+    import requests
+    raw = config.get_token()
+    print(f"Token: largo={len(raw)}, puntos={raw.count('.')} (un JWT tiene 2), "
+          f"espacios/saltos={any(c.isspace() for c in raw)}, "
+          f"no-ASCII={not raw.isascii()}, comillas={'\'' in raw or '\"' in raw}")
+    base = config.get_api_base()
+    url = f"{base}/activitylist-service/activities/search/activities"
+    params = {"start": 0, "limit": 1}
+    variants = {
+        "solo Authorization": {"Authorization": f"Bearer {raw}"},
+        "+ User-Agent iOS": {"Authorization": f"Bearer {raw}", "User-Agent": "GCM-iOS-5.7.2.1"},
+        "+ NK + di-backend": {"Authorization": f"Bearer {raw}", "User-Agent": "GCM-iOS-5.7.2.1",
+                              "NK": "NT", "di-backend": "connectapi.garmin.com"},
+        "UA navegador": {"Authorization": f"Bearer {raw}",
+                         "User-Agent": "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15", "NK": "NT"},
+    }
+    for name, h in variants.items():
+        try:
+            r = requests.get(url, params=params, headers=h, timeout=30)
+            print(f"{name:22} → HTTP {r.status_code}  {r.text[:80]!r}")
+        except Exception as e:  # noqa: BLE001
+            print(f"{name:22} → {type(e).__name__}: {str(e)[:100]}")
