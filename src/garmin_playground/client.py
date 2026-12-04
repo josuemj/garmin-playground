@@ -15,6 +15,10 @@ class GarminError(RuntimeError):
     pass
 
 
+class GarminHTTPError(GarminError):
+    """Error HTTP puntual (4xx/5xx no reintentable) de una petición concreta."""
+
+
 class RateLimited(GarminError):
     """Garmin sigue respondiendo 429/5xx tras todos los reintentos."""
 
@@ -42,7 +46,8 @@ class GarminClient:
         url = f"{self.base}{path}"
         for attempt in range(retries):
             self._throttle()
-            r = self.s.get(url, params=params, timeout=60)
+            r = self.s.get(url, params=params, timeout=60,
+                           headers={"Accept": "*/*"} if raw else None)
             if r.status_code == 429 or r.status_code >= 500:
                 ra = r.headers.get("Retry-After", "")
                 time.sleep(float(ra) if ra.isdigit() else min(5 * 3 ** attempt, 300))
@@ -53,7 +58,7 @@ class GarminClient:
             if r.status_code == 404:
                 return None
             if not r.ok:
-                raise GarminError(f"HTTP {r.status_code} en {path}: {r.text[:300]!r}")
+                raise GarminHTTPError(f"HTTP {r.status_code} en {path}: {r.text[:300]!r}")
             if raw:
                 return r.content
             try:

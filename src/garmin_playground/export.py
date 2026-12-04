@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from .client import GarminClient
+from .client import GarminClient, GarminHTTPError
 from .store import Store
 
 
@@ -13,11 +13,13 @@ class Result:
     listed: int = 0
     new: int = 0
     skipped: bool = False
+    failed: int = 0
 
     def __str__(self) -> str:
         if self.skipped:
             return f"{self.listed} actividades en Garmin, todas ya exportadas → nada que hacer"
-        return f"{self.listed} actividades en Garmin, {self.new} nuevas exportadas"
+        extra = f"; {self.failed} con errores (se reintentan al volver a correr)" if self.failed else ""
+        return f"{self.listed} actividades en Garmin, {self.new} nuevas exportadas{extra}"
 
 
 def export_range(client: GarminClient, store: Store, start: date, end: date,
@@ -34,15 +36,19 @@ def export_range(client: GarminClient, store: Store, start: date, end: date,
         if details and (is_new or force or not store.has_details(aid)):
             print(f"[{res.listed}] {str(a.get('startTimeLocal',''))[:10]} "
                   f"{a.get('activityName','')} ({aid})", flush=True)
-            d = client.activity_details(aid)
-            if d:
-                store.save_details(aid, d)
-            f = client.download_fit(aid)
-            if f:
-                store.save_fit(aid, f)
+            try:
+                d = client.activity_details(aid)
+                if d:
+                    store.save_details(aid, d)
+                f = client.download_fit(aid)
+                if f:
+                    store.save_fit(aid, f)
+            except GarminHTTPError as e:  # una actividad rara no debe frenar todo
+                res.failed += 1
+                print(f"   ⚠ {e}", flush=True)
         if is_new:
             res.new += 1
-    res.skipped = res.new == 0
+    res.skipped = res.new == 0 and res.failed == 0
     return res
 
 

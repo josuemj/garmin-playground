@@ -94,3 +94,33 @@ def test_api_key_exchange_plain_text(monkeypatch):
     assert config.get_token() == "eyJ.fake.jwt"
     assert seen["h"]["Authorization"] == "ApiKey GCDC_x"
     assert seen["url"].startswith("https://personal.connectapi.garmin.com/personalapitoken-service")
+
+
+def test_fit_download_sends_non_json_accept_and_http_error_is_not_fatal(tmp_path):
+    from garmin_playground import client as cl
+
+    seen = {}
+
+    class R:
+        status_code = 200
+        ok = True
+        content = b"PK"
+
+    class S:
+        headers = {}
+
+        def get(self, url, params=None, timeout=0, headers=None):
+            seen["h"] = headers
+            return R()
+
+    c = cl.GarminClient("t", session=S(), delay=(0, 0))
+    assert c.download_fit(1) == b"PK" and seen["h"] == {"Accept": "*/*"}
+
+    class Bad(Fake):
+        def download_fit(self, i):
+            raise cl.GarminHTTPError("HTTP 406")
+
+    store = Store(tmp_path)
+    r = export_range(Bad([act(1, "2026-03-02"), act(2, "2026-03-03")]), store,
+                     date(2026, 1, 1), date(2026, 11, 30))
+    assert r.new == 2 and r.failed == 2 and len(store.known_ids()) == 2
