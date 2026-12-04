@@ -21,9 +21,10 @@ class RateLimited(GarminError):
 
 class GarminClient:
     def __init__(self, token: str, base: str = "https://personal.connectapi.garmin.com",
-                 session: requests.Session | None = None, min_interval: float = 1.0):
+                 session: requests.Session | None = None,
+                 delay: tuple[float, float] = (3.0, 5.0)):
         self.base = base.rstrip("/")
-        self.min_interval = min_interval
+        self.delay = delay  # pausa aleatoria (min, max) en segundos entre llamadas
         self._last = 0.0
         self.s = session or requests.Session()
         self.s.headers.update({
@@ -32,7 +33,7 @@ class GarminClient:
         })
 
     def _throttle(self) -> None:
-        wait = self.min_interval + random.uniform(0, self.min_interval * 0.5) - (time.monotonic() - self._last)
+        wait = random.uniform(*self.delay) - (time.monotonic() - self._last)
         if wait > 0:
             time.sleep(wait)
         self._last = time.monotonic()

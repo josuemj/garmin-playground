@@ -65,7 +65,7 @@ def test_client_retries_then_raises(monkeypatch):
             return R()
 
     monkeypatch.setattr(cl.time, "sleep", lambda s: None)
-    c = cl.GarminClient("t", session=S(), min_interval=0)
+    c = cl.GarminClient("t", session=S(), delay=(0, 0))
     with pytest.raises(cl.RateLimited):
         c.activity_details(1)
     assert S.n == 5
