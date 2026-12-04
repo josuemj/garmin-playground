@@ -1,0 +1,34 @@
+name: weekly-export
+on:
+  schedule:
+    - cron: "0 12 * * 1"   # lunes 12:00 UTC (semana anterior ya completa)
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e .
+      - name: Sync (omite si todo ya fue exportado)
+        env:
+          GARMIN_BEARER_TOKEN: ${{ secrets.GARMIN_BEARER_TOKEN }}
+        run: |
+          python - <<'PY'
+          from datetime import date, timedelta
+          from garmin_playground import config
+          from garmin_playground.cli import _client
+          from garmin_playground.export import sync_week
+          from garmin_playground.store import Store
+          s = Store(config.DATA_DIR); c = _client()
+          for d in (date.today() - timedelta(days=7), date.today()):
+              print(d, sync_week(c, s, d))
+          PY
+      - name: Commit si hay cambios
+        run: |
+          git config user.name "garmin-bot"; git config user.email "bot@users.noreply.github.com"
+          git add data reports
+          git diff --staged --quiet || (git commit -m "chore: weekly garmin sync" && git push)

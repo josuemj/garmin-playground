@@ -1,0 +1,48 @@
+from datetime import date
+
+from garmin_playground.analyze import report
+from garmin_playground.export import export_range, sync_week
+from garmin_playground.store import Store
+
+
+def act(i, day, dist=10000, speed=3.0, hr=150):
+    return {"activityId": i, "activityName": f"Run {i}", "startTimeLocal": f"{day} 07:00:00",
+            "activityType": {"typeKey": "running"}, "distance": dist, "duration": dist / speed,
+            "averageSpeed": speed, "averageHR": hr, "maxHR": 175, "elevationGain": 100}
+
+
+class Fake:
+    def __init__(self, acts):
+        self.acts, self.detail_calls = acts, 0
+
+    def iter_activities(self, s, e):
+        return iter([a for a in self.acts if s.isoformat() <= a["startTimeLocal"][:10] <= e.isoformat()])
+
+    def activity_details(self, i):
+        self.detail_calls += 1
+        return {"id": i}
+
+    def activity_splits(self, i):
+        return {"id": i}
+
+
+def test_export_idempotent_and_week_skip(tmp_path):
+    store = Store(tmp_path)
+    c = Fake([act(1, "2026-03-02"), act(2, "2026-03-04")])
+    r = export_range(c, store, date(2026, 1, 1), date(2026, 11, 30))
+    assert r.new == 2 and c.detail_calls == 2
+    calls = c.detail_calls
+    r = sync_week(c, store, date(2026, 3, 5))
+    assert r.skipped and c.detail_calls == calls  # semana completa → no exporta
+    c.acts.append(act(3, "2026-03-05"))
+    r = sync_week(c, store, date(2026, 3, 5))
+    assert not r.skipped and r.new == 1
+
+
+def test_report_compares(tmp_path):
+    store = Store(tmp_path)
+    for a in [act(1, "2026-03-01", speed=2.8, hr=155), act(2, "2026-03-08", speed=2.9, hr=152),
+              act(3, "2026-03-15", speed=3.1, hr=150)]:
+        store.save_summary(a)
+    name, md = report(store)
+    assert "más rápido" in md and name.endswith("_3.md")
