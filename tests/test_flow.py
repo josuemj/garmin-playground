@@ -46,3 +46,26 @@ def test_report_compares(tmp_path):
         store.save_summary(a)
     name, md = report(store)
     assert "más rápido" in md and name.endswith("_3.md")
+
+
+def test_client_retries_then_raises(monkeypatch):
+    import pytest
+    from garmin_playground import client as cl
+
+    class R:
+        status_code = 429
+        headers = {"Retry-After": "0"}
+
+    class S:
+        headers = {}
+        n = 0
+
+        def get(self, *a, **k):
+            S.n += 1
+            return R()
+
+    monkeypatch.setattr(cl.time, "sleep", lambda s: None)
+    c = cl.GarminClient("t", session=S(), min_interval=0)
+    with pytest.raises(cl.RateLimited):
+        c.activity_details(1)
+    assert S.n == 5

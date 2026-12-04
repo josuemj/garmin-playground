@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 
 from . import config
 from .analyze import report
-from .client import GarminClient
+from .client import GarminClient, GarminError
 from .export import export_range, export_weight, sync_week
 from .store import Store
 
@@ -28,6 +28,13 @@ def _write_report(store: Store, aid: int | None = None) -> None:
 
 
 def main(argv: list[str] | None = None) -> None:
+    try:
+        _main(argv)
+    except GarminError as e:
+        raise SystemExit(f"\n⚠ {e}\nLo ya descargado quedó guardado; vuelve a correr el mismo comando para continuar.")
+
+
+def _main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="garmin")
     sub = p.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("export", help="Exporta un rango de fechas")

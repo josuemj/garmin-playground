@@ -1,6 +1,7 @@
 """Cliente mínimo de Garmin Connect (endpoints internos) con Bearer token."""
 from __future__ import annotations
 
+import random
 import time
 from datetime import date
 from typing import Any, Iterator
@@ -14,10 +15,16 @@ class GarminError(RuntimeError):
     pass
 
 
+class RateLimited(GarminError):
+    """Garmin sigue respondiendo 429/5xx tras todos los reintentos."""
+
+
 class GarminClient:
     def __init__(self, token: str, base: str = "https://connectapi.garmin.com",
-                 session: requests.Session | None = None):
+                 session: requests.Session | None = None, min_interval: float = 1.0):
         self.base = base.rstrip("/")
+        self.min_interval = min_interval
+        self._last = 0.0
         self.s = session or requests.Session()
         self.s.headers.update({
             "Authorization": f"Bearer {token}",
@@ -26,21 +33,29 @@ class GarminClient:
             "NK": "NT",
         })
 
-    def _get(self, path: str, params: dict | None = None, retries: int = 3) -> Any:
+    def _throttle(self) -> None:
+        wait = self.min_interval + random.uniform(0, self.min_interval * 0.5) - (time.monotonic() - self._last)
+        if wait > 0:
+            time.sleep(wait)
+        self._last = time.monotonic()
+
+    def _get(self, path: str, params: dict | None = None, retries: int = 5) -> Any:
         url = f"{self.base}{path}"
         for attempt in range(retries):
+            self._throttle()
             r = self.s.get(url, params=params, timeout=60)
             if r.status_code == 429 or r.status_code >= 500:
-                time.sleep(2 ** attempt)
+                ra = r.headers.get("Retry-After", "")
+                time.sleep(float(ra) if ra.isdigit() else min(5 * 3 ** attempt, 300))
                 continue
             if r.status_code in (401, 403):
                 raise GarminError(
-                    f"{r.status_code}: token inválido o expirado. Renueva GARMIN_BEARER_TOKEN.")
+                    f"{r.status_code}: token inválido/expirado o bloqueado. Renueva GARMIN_BEARER_TOKEN.")
             if r.status_code == 404:
                 return None
             r.raise_for_status()
             return r.json()
-        raise GarminError(f"Falló {path} tras {retries} intentos")
+        raise RateLimited(f"Garmin limita las peticiones ({path}). Espera unos minutos y reintenta.")
 
     def iter_activities(self, start: date, end: date) -> Iterator[dict]:
         offset = 0
