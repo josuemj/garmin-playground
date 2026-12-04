@@ -53,8 +53,13 @@ class GarminClient:
                     f"{r.status_code}: token inválido/expirado o bloqueado. Renueva GARMIN_BEARER_TOKEN.")
             if r.status_code == 404:
                 return None
-            r.raise_for_status()
-            return r.json()
+            if not r.ok:
+                raise GarminError(f"HTTP {r.status_code} en {path}: {r.text[:300]!r}")
+            try:
+                return r.json()
+            except ValueError:
+                raise GarminError(
+                    f"Respuesta no-JSON en {path} (HTTP {r.status_code}): {r.text[:300]!r}")
         raise RateLimited(f"Garmin limita las peticiones ({path}). Espera unos minutos y reintenta.")
 
     def iter_activities(self, start: date, end: date) -> Iterator[dict]:
