@@ -4,6 +4,8 @@ from typing import Annotated, Callable
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -149,5 +151,20 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
     @app.get("/api/sync")
     def sync_status():
         return job.as_dict()
+
+    # Frontend compilado (web/dist): lo sirve la misma API para abrir todo en :8000
+    dist = config.ROOT / "web" / "dist"
+    if (dist / "index.html").exists():
+        if (dist / "assets").exists():
+            app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):
+            if path.startswith("api/"):
+                raise HTTPException(404, "Not Found")
+            f = (dist / path).resolve()
+            if path and dist in f.parents and f.is_file():  # favicon, etc.
+                return FileResponse(f)
+            return FileResponse(dist / "index.html")  # rutas de React Router
 
     return app
