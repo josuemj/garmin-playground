@@ -4,11 +4,11 @@ from typing import Annotated, Callable
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .. import config
-from ..db import make_engine, make_session_factory, migrate
+from ..db import fold, make_engine, make_session_factory, migrate
 from ..models import Activity, Lap, Sample, Weight
 from ..store import Store
 from .sync_job import SyncJob, default_client
@@ -43,6 +43,10 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
 
     Db = Annotated[Session, Depends(get_session)]
 
+    @app.get("/api/health")
+    def health(db: Db):
+        return {"ok": True, "activities": db.scalar(select(func.count()).select_from(Activity))}
+
     @app.get("/api/types")
     def types(db: Db):
         rows = db.execute(select(Activity.type_key, func.count()).group_by(Activity.type_key)
@@ -55,21 +59,30 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
         type: Annotated[list[str] | None, Query()] = None,
         date_from: date | None = None, date_to: date | None = None,
         min_km: float | None = None, max_km: float | None = None,
+        q: Annotated[str | None, Query(max_length=100)] = None,
         limit: Annotated[int, Query(ge=1, le=200)] = 50, offset: Annotated[int, Query(ge=0)] = 0,
     ):
-        q = select(Activity)
-        if type:
-            q = q.where(Activity.type_key.in_([t for x in type for t in x.split(",")]))
+        stmt = select(Activity)
+        wanted = [t for x in (type or []) for t in x.split(",") if t]
+        if wanted:
+            stmt = stmt.where(Activity.type_key.in_(wanted))
+        if q and q.strip():
+            # cada palabra debe aparecer en nombre, lugar o tipo (insensible a mayúsculas)
+            for word in (fold(q) or "").split():
+                like = f"%{word.replace('%', '')}%"
+                stmt = stmt.where(or_(func.fold(Activity.name).like(like),
+                                      func.fold(Activity.location_name).like(like),
+                                      func.fold(func.replace(Activity.type_key, "_", " ")).like(like)))
         if date_from:
-            q = q.where(Activity.start_time >= datetime.combine(date_from, datetime.min.time()))
+            stmt = stmt.where(Activity.start_time >= datetime.combine(date_from, datetime.min.time()))
         if date_to:
-            q = q.where(Activity.start_time < datetime.combine(date_to + timedelta(days=1), datetime.min.time()))
+            stmt = stmt.where(Activity.start_time < datetime.combine(date_to + timedelta(days=1), datetime.min.time()))
         if min_km is not None:
-            q = q.where(Activity.distance_m >= min_km * 1000)
+            stmt = stmt.where(Activity.distance_m >= min_km * 1000)
         if max_km is not None:
-            q = q.where(Activity.distance_m <= max_km * 1000)
-        total = db.scalar(select(func.count()).select_from(q.subquery()))
-        rows = db.scalars(q.order_by(Activity.start_time.desc()).limit(limit).offset(offset)).all()
+            stmt = stmt.where(Activity.distance_m <= max_km * 1000)
+        total = db.scalar(select(func.count()).select_from(stmt.subquery()))
+        rows = db.scalars(stmt.order_by(Activity.start_time.desc()).limit(limit).offset(offset)).all()
         return {"total": total, "limit": limit, "offset": offset, "items": [activity_dict(a) for a in rows]}
 
     @app.get("/api/activities/{activity_id}")
@@ -102,8 +115,9 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
         this_monday = today - timedelta(days=today.weekday())
         first = this_monday - timedelta(weeks=weeks - 1)
         q = select(Activity).where(Activity.start_time >= datetime.combine(first, datetime.min.time()))
-        if type:
-            q = q.where(Activity.type_key.in_([t for x in type for t in x.split(",")]))
+        wanted = [t for x in (type or []) for t in x.split(",") if t]
+        if wanted:
+            q = q.where(Activity.type_key.in_(wanted))
         buckets = {first + timedelta(weeks=i): {"week_start": (first + timedelta(weeks=i)).isoformat(),
                                                  "km": 0.0, "elevation_m": 0.0, "seconds": 0.0, "sessions": 0}
                    for i in range(weeks)}

@@ -160,9 +160,9 @@ export default function RouteExplorer({ samples, typeKey, startTime, hover }: Pr
       m.addSource("route", { type: "geojson", lineMetrics: true, data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } } });
       m.addSource("done", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords.slice(0, 2) } } });
       const w = ["interpolate", ["linear"], ["zoom"], 10, 2.5, 15, 7] as maplibregl.ExpressionSpecification;
-      m.addLayer({ id: "casing", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 15, 12], "line-opacity": 0.95 } });
+      m.addLayer({ id: "casing", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#0a1230", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 15, 12], "line-opacity": 0.55 } });
       m.addLayer({ id: "route", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-width": w, "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, "#fff", 1, "#fff"] } });
-      m.addLayer({ id: "done", type: "line", source: "done", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": C.ink, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 15, 2.5], "line-opacity": 0.9 } });
+      m.addLayer({ id: "done", type: "line", source: "done", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 15, 2.5], "line-opacity": 0.9 } });
       new maplibregl.Marker({ element: pin("Salida", ""), anchor: "bottom" }).setLngLat([pts[0].lon, pts[0].lat]).addTo(m);
       if (hasAlt) {
         const hi = pts.reduce((a, p) => ((p.alt ?? -1e9) > (a.alt ?? -1e9) ? p : a));

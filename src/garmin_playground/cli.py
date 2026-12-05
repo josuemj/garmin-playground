@@ -46,6 +46,7 @@ def _main(argv: list[str] | None = None) -> None:
     sub.add_parser("rebuild-db", help="Borra y reconstruye la DB desde data/")
     sv = sub.add_parser("serve", help="Levanta la API (FastAPI) en local")
     sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--reload", action="store_true", help="Recarga la API al cambiar el código")
     sub.add_parser("check", help="Diagnostica token y cabeceras (no imprime el token)")
     sub.add_parser("sync-week", help="Job semanal: exporta solo si falta algo")
     sub.add_parser("latest", help="Baja lo reciente y analiza la última actividad")
@@ -60,7 +61,8 @@ def _main(argv: list[str] | None = None) -> None:
         _rebuild_db(store)
     elif args.cmd == "serve":
         import uvicorn
-        uvicorn.run("garmin_playground.api.app:create_app", factory=True, host="127.0.0.1", port=args.port)
+        uvicorn.run("garmin_playground.api.app:create_app", factory=True, host="127.0.0.1", port=args.port,
+                    reload=args.reload, reload_dirs=[str(config.ROOT / "src")] if args.reload else None)
     elif args.cmd == "export":
         c = _client()
         print(export_range(c, store, args.start, args.end,

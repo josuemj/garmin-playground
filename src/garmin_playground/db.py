@@ -1,12 +1,20 @@
 """Engine y sesiones SQLAlchemy."""
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import config
+
+
+def fold(text: str | None) -> str | None:
+    """minúsculas y sin acentos: 'San José' → 'san jose' (para búsqueda)"""
+    if text is None:
+        return None
+    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).lower()
 
 
 def make_engine(url: str | None = None) -> Engine:
@@ -17,6 +25,7 @@ def make_engine(url: str | None = None) -> Engine:
     if url.startswith("sqlite"):
         @event.listens_for(engine, "connect")
         def _pragmas(conn, _):  # noqa: ANN001
+            conn.create_function("fold", 1, fold, deterministic=True)
             cur = conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
             cur.execute("PRAGMA journal_mode=WAL")

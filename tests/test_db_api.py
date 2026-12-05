@@ -136,3 +136,33 @@ def test_sync_endpoint(env):
     assert st["state"] == "done", st
     assert c.get("/api/activities/77").status_code == 200
     assert len(c.get("/api/weight").json()) == 3  # el peso nuevo se mezcla con lo existente
+
+
+def test_search_and_health(env):
+    store, sessions = env
+    with sessions() as s:
+        sync_db(s, store)
+        s.get(Activity, 1).location_name = "Antigua Guatemala"
+        s.get(Activity, 2).name = "Subida al Volcán"
+        s.commit()
+    c = TestClient(create_app(sessions, store))
+    ids = lambda qs: [a["id"] for a in c.get("/api/activities?" + qs).json()["items"]]
+    assert ids("q=antigua") == [1]
+    assert ids("q=volcán") == [2]
+    assert ids("q=VOLCAN") == [2]  # sin acentos ni mayúsculas
+    assert ids("q=strength training") == [3]
+    assert ids("q=antigua guatemala") == [1]  # todas las palabras
+    assert ids("q=antigua volcán") == []
+    assert ids("q=strength") == [3]  # por tipo
+    assert ids("q=cycling&min_km=20") == [2]  # combina con otros filtros
+    assert c.get("/api/health").json()["activities"] == 3
+
+
+def test_empty_type_filter_is_ignored(env):
+    store, sessions = env
+    with sessions() as s:
+        sync_db(s, store)
+    c = TestClient(create_app(sessions, store))
+    assert c.get("/api/activities?type=&limit=25").json()["total"] == 3
+    assert c.get("/api/activities?type=,").json()["total"] == 3
+    assert c.get("/api/stats/weekly?type=").status_code == 200

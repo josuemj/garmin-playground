@@ -2,7 +2,7 @@ import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, T
 import type { Samples } from "../api";
 import { usesPace } from "../format";
 import { buildSeries, type Point } from "./series";
-import { C } from "../theme";
+import { PAL_ZONES } from "./route";
 import { axis, axisLine, gridStroke, tipStyle } from "./Tooltip";
 
 const mmss = (v: number) => `${Math.floor(v)}:${String(Math.round((v % 1) * 60)).padStart(2, "0")}`.replace(/:60$/, ":00");
@@ -41,6 +41,16 @@ export default function SyncedCharts({ samples, typeKey, onHover }: { samples: S
         const x = <XAxis dataKey="x" type="number" domain={["dataMin", "dataMax"]} {...axis} axisLine={axisLine} hide={!last} tickFormatter={(v) => `${Number(v).toFixed(xUnit === "km" ? 1 : 0)}`} unit={` ${xUnit}`} height={last ? 24 : 0} />;
         const y = <YAxis {...axis} axisLine={false} width={48} reversed={d.reverse} domain={d.domain} tickFormatter={(v) => d.fmt(Number(v))} allowDecimals={false} />;
         const tip = <Tooltip {...tipStyle} labelFormatter={(v) => `${Number(v).toFixed(2)} ${xUnit}`} formatter={(v) => [`${d.fmt(Number(v))} ${d.unit}`, d.title]} />;
+        const gdefs = (
+          <defs>
+            <linearGradient id={`line-${d.key}`} x1="0" y1="0" x2="0" y2="1">
+              {[...PAL_ZONES].reverse().map(([o, c]) => <stop key={o} offset={`${(1 - o) * 100}%`} stopColor={c} />)}
+            </linearGradient>
+            <linearGradient id={`fill-${d.key}`} x1="0" y1="0" x2="0" y2="1">
+              {[...PAL_ZONES].reverse().map(([o, c]) => <stop key={o} offset={`${(1 - o) * 100}%`} stopColor={c} stopOpacity={0.22} />)}
+            </linearGradient>
+          </defs>
+        );
         const grid = <CartesianGrid stroke={gridStroke} vertical={false} />;
         return (
           <div key={d.key} className="chart-row">
@@ -48,12 +58,12 @@ export default function SyncedCharts({ samples, typeKey, onHover }: { samples: S
             <div style={{ height: last ? 150 : 120 }}>
               <ResponsiveContainer>
                 {d.area ? (
-                  <AreaChart {...common}>{grid}{x}{y}{tip}
-                    <Area dataKey={d.key} type="monotone" stroke={C.blue} strokeWidth={1.75} fill={C.blue} fillOpacity={0.12} dot={false} isAnimationActive={false} connectNulls />
+                  <AreaChart {...common}>{gdefs}{grid}{x}{y}{tip}
+                    <Area dataKey={d.key} type="monotone" stroke={`url(#line-${d.key})`} strokeWidth={1.75} fill={`url(#fill-${d.key})`} fillOpacity={1} dot={false} isAnimationActive={false} connectNulls />
                   </AreaChart>
                 ) : (
-                  <LineChart {...common}>{grid}{x}{y}{tip}
-                    <Line dataKey={d.key} type="monotone" stroke={C.blue} strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls />
+                  <LineChart {...common}>{gdefs}{grid}{x}{y}{tip}
+                    <Line dataKey={d.key} type="monotone" stroke={`url(#line-${d.key})`} strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls />
                   </LineChart>
                 )}
               </ResponsiveContainer>

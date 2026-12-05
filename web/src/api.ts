@@ -28,7 +28,12 @@ export type Samples = {
 export type SyncStatus = { state: "idle" | "running" | "done" | "error"; message: string; new: number; error: string | null; started?: boolean };
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, init);
+  let r: Response;
+  try {
+    r = await fetch(path, init);
+  } catch {
+    throw new Error("API sin respuesta");
+  }
   if (!r.ok) throw new Error(`${r.status} ${path}`);
   return r.json();
 }
@@ -36,15 +41,16 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 const qs = (o: Record<string, string | number | string[] | undefined | null>) => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(o)) {
-    if (v === undefined || v === null || v === "") continue;
-    p.set(k, Array.isArray(v) ? v.join(",") : String(v));
+    const val = Array.isArray(v) ? v.filter(Boolean).join(",") : v;
+    if (val === undefined || val === null || val === "") continue; // nunca enviar filtros vacíos
+    p.set(k, String(val));
   }
   const s = p.toString();
   return s ? `?${s}` : "";
 };
 
 export type ActivityFilters = {
-  type?: string[]; date_from?: string; date_to?: string; min_km?: string; limit?: number; offset?: number;
+  q?: string; type?: string[]; date_from?: string; date_to?: string; min_km?: string; limit?: number; offset?: number;
 };
 
 export const api = {
@@ -53,6 +59,7 @@ export const api = {
   samples: (id: number, max = 1200) => req<Samples>(`/api/activities/${id}/samples?max_points=${max}`),
   weekly: (weeks: number) => req<Week[]>(`/api/stats/weekly?weeks=${weeks}`),
   weight: () => req<WeightPoint[]>(`/api/weight`),
+  health: () => req<{ ok: boolean; activities: number }>(`/api/health`),
   types: () => req<TypeCount[]>(`/api/types`),
   syncStatus: () => req<SyncStatus>(`/api/sync`),
   startSync: () => req<SyncStatus>(`/api/sync`, { method: "POST" }),

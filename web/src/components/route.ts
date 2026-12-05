@@ -3,9 +3,10 @@ import type { Samples } from "../api";
 export type RoutePt = { lat: number; lon: number; alt: number | null; hr: number | null; spd: number | null; t: number; d: number; si: number };
 export type Palette = [number, string][];
 
-export const PAL_ELE: Palette = [[0, "#8fd3ff"], [.4, "#3d8bff"], [.75, "#1d3fe0"], [1, "#0a1a6b"]];
-export const PAL_HR: Palette = [[0, "#7fc6ff"], [.4, "#2457ff"], [.7, "#ff8a3d"], [1, "#e5173f"]];
-export const PAL_SPD: Palette = [[0, "#cfe0ff"], [.5, "#4d86ff"], [1, "#0b2fd1"]];
+export const PAL_ZONES: Palette = [[0, "#cdd6e6"], [.25, "#3b82f6"], [.5, "#22c55e"], [.75, "#f97316"], [1, "#ef4444"]];
+export const PAL_ELE: Palette = PAL_ZONES;
+export const PAL_HR: Palette = PAL_ZONES;
+export const PAL_SPD: Palette = PAL_ZONES;
 
 export function haversine(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const R = 6371000, rad = Math.PI / 180;

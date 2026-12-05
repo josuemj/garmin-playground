@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import ActivityTable from "../components/ActivityTable";
 import { typeLabel } from "../format";
@@ -12,6 +13,11 @@ export default function Activities() {
   const types = sp.get("type")?.split(",").filter(Boolean) ?? [];
   const date_from = sp.get("from") ?? "", date_to = sp.get("to") ?? "", min_km = sp.get("min_km") ?? "";
   const offset = Number(sp.get("offset") ?? 0);
+  const urlQ = sp.get("q") ?? "";
+  const [text, setText] = useState(urlQ);
+  const input = useRef<HTMLInputElement>(null);
+  const loc = useLocation();
+  useEffect(() => { if (loc.hash === "#buscar") input.current?.focus(); }, [loc.hash, loc.key]);
 
   const set = (patch: Record<string, string | null>) => {
     const n = new URLSearchParams(sp);
@@ -21,23 +27,39 @@ export default function Activities() {
   };
   const toggle = (t: string) => set({ type: (types.includes(t) ? types.filter((x) => x !== t) : [...types, t]).join(",") || null });
 
+  // búsqueda con debounce: escribir actualiza la URL 250 ms después de la última tecla
+  useEffect(() => {
+    if (text === urlQ) return;
+    const t = setTimeout(() => set({ q: text.trim() || null }), 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+  useEffect(() => { setText(urlQ); }, [urlQ]);
+
   const typesQ = useQuery({ queryKey: ["types"], queryFn: api.types });
   const q = useQuery({
-    queryKey: ["activities", { types, date_from, date_to, min_km, offset }],
-    queryFn: () => api.activities({ type: types, date_from, date_to, min_km, limit: LIMIT, offset }),
+    queryKey: ["activities", { q: urlQ, types, date_from, date_to, min_km, offset }],
+    queryFn: () => api.activities({ q: urlQ, type: types, date_from, date_to, min_km, limit: LIMIT, offset }),
     placeholderData: (p) => p,
   });
   const total = q.data?.total ?? 0;
-  const filtered = types.length || date_from || date_to || min_km;
+  const filtered = urlQ || types.length || date_from || date_to || min_km;
 
   return (
     <>
       <div className="page-head enter">
         <div>
-          <div className="eyebrow">{q.data ? `${total} resultados` : "Cargando"}</div>
+          <div className="eyebrow">{q.data ? `${total} ${total === 1 ? "resultado" : "resultados"}${urlQ ? ` para “${urlQ}”` : ""}` : "Cargando"}</div>
           <h1 className="h1">Actividades</h1>
         </div>
         {filtered ? <button className="btn" onClick={() => setSp({}, { replace: true })}>Limpiar filtros</button> : null}
+      </div>
+
+      <div className="searchbar enter" style={{ ["--i" as string]: 1 }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input id="search" ref={input} type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por nombre, lugar o tipo… (Trail, San José, ciclismo)" autoComplete="off" aria-label="Buscar actividades"
+          onKeyDown={(e) => { if (e.key === "Escape") { setText(""); set({ q: null }); } }} />
+        {text && <button className="clear" onClick={() => { setText(""); set({ q: null }); input.current?.focus(); }} aria-label="Borrar búsqueda">×</button>}
       </div>
 
       <div className="filters enter" style={{ ["--i" as string]: 1 }}>

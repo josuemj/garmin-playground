@@ -40,7 +40,7 @@ POC local, un solo usuario (yo). Pensado para escalar después, pero **no diseñ
 - Rango de interés: **2025-01-01 → 2026-11-30**.
 
 - **DB + API + web (hecho):** `models.py`/`db.py`/`migrations/` (SQLAlchemy + Alembic), `fitparse.py` + `ingest.py` (`garmin rebuild-db`, idempotente, tolera FIT rotos), `api/app.py` (FastAPI) y `web/` (React + Vite + TanStack Query + Recharts + Leaflet, sistema de diseño x-ai).
-- **Correr local:** `garmin rebuild-db` · `garmin serve` (API en :8000) · `cd web && npm install && npm run dev` (UI en :5173, proxy `/api`). Tests: `pytest` y `cd web && npm test`.
+- **Correr local:** `./dev.sh` (API con --reload + web). Manual: `garmin rebuild-db` · `garmin serve` (API en :8000) · `cd web && npm install && npm run dev` (UI en :5173, proxy `/api`). Tests: `pytest` y `cd web && npm test`.
 - **Ruta 2D/3D (hecho):** en el detalle de actividades con GPS, `RouteExplorer` (MapLibre GL, relieve DEM de AWS, satélite Esri/Topo/OSM) con ruta coloreada por altura/pulso/ritmo, recorrido con cámara (1×–8×), perfil con scrub y HUD; todo sale de las muestras del FIT vía `/api/activities/{id}/samples`.
 - El botón "Sincronizar" llama `POST /api/sync` (job en segundo plano) y consulta `GET /api/sync` para el progreso.
 

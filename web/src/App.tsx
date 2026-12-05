@@ -1,10 +1,26 @@
-import { NavLink, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import ApiBanner from "./components/ApiBanner";
 import SyncButton from "./components/SyncButton";
 import ActivityDetail from "./pages/ActivityDetail";
 import Activities from "./pages/Activities";
 import Dashboard from "./pages/Dashboard";
 
 export default function App() {
+  const nav = useNavigate();
+  // "/" abre la búsqueda desde cualquier pantalla
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !/INPUT|TEXTAREA|SELECT/.test(t.tagName)) {
+        e.preventDefault();
+        nav("/activities#buscar");
+        document.getElementById("search")?.focus();
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [nav]);
   return (
     <>
       <header className="nav">
@@ -15,9 +31,11 @@ export default function App() {
           </NavLink>
           <NavLink to="/" end className="nav-link">Dashboard</NavLink>
           <NavLink to="/activities" className="nav-link">Actividades</NavLink>
+          <NavLink to="/activities#buscar" className="nav-link nav-search" aria-label="Buscar actividades"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><kbd>/</kbd></NavLink>
           <SyncButton />
         </div>
       </header>
+      <ApiBanner />
       <main>
         <div className="wrap">
           <Routes>

@@ -4,7 +4,7 @@ import { dateShort, duration, km, num, speedLabel, typeLabel } from "../format";
 
 export default function ActivityTable({ items }: { items: Activity[] }) {
   const nav = useNavigate();
-  if (!items.length) return <div className="empty">Sin actividades para este filtro</div>;
+  if (!items.length) return <div className="empty">Sin resultados. Prueba otra palabra o limpia los filtros.</div>;
   return (
     <div className="table-scroll">
       <table>
