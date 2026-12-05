@@ -1,62 +1,63 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import ActivityTable from "../components/ActivityTable";
-import Contours from "../components/Contours";
+import FocusCard from "../components/FocusCard";
 import WeeklyChart from "../components/WeeklyChart";
 import WeightChart from "../components/WeightChart";
-import { hours, weekLabel } from "../format";
+import { GROUP_META } from "../typeMeta";
 
 const sign = (d: number, digits = 0) => `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(digits)}`;
 
 export default function Dashboard() {
-  const weekly = useQuery({ queryKey: ["weekly", 26], queryFn: () => api.weekly(26) });
+  const [gk, setGk] = useState<string>("");
+  const groups = useQuery({ queryKey: ["groups"], queryFn: api.groups });
+  const weekly = useQuery({ queryKey: ["weekly", 26, gk], queryFn: () => api.weekly(26, gk || undefined) });
   const weight = useQuery({ queryKey: ["weight"], queryFn: api.weight });
   const recent = useQuery({ queryKey: ["activities", "recent"], queryFn: () => api.activities({ limit: 8 }) });
 
   const w = weekly.data;
-  // Si la semana en curso aún no tiene sesiones, se muestra la última que sí
   let ci = w ? w.length - 1 : -1;
   if (w && w[ci].sessions === 0) ci = Math.max(0, w.map((x) => x.sessions > 0).lastIndexOf(true));
-  const cur = w?.[ci], prev = w?.[ci - 1];
   const lastKg = weight.data?.[weight.data.length - 1];
   const firstKg = weight.data?.[0];
-  const maxKm = Math.max(1, ...(w?.map((x) => x.km) ?? [1]));
+  const gcolor = gk ? GROUP_META[gk]?.color : "#2457ff";
 
   return (
     <>
       {weekly.isError && (
         <div className="error">
-          <b>No se pudo cargar la API.</b> Levanta todo con <code>./dev.sh</code>, o por separado <code>.venv/bin/garmin serve</code> y <code>cd web &amp;&amp; npm run dev</code>.
+          <b>No se pudo cargar la API.</b> Levántala con <code>./dev.sh</code> o abre <code>http://localhost:8000</code>.
         </div>
       )}
 
-      <section className="hero enter">
-        <Contours />
+      <div className="page-head enter">
         <div>
-          <div className="eyebrow">
-            {cur ? `${ci === (w?.length ?? 0) - 1 ? "Esta semana" : "Última semana con datos"} · ${weekLabel(cur.week_start)}` : "Esta semana"}
-          </div>
-          <div className="hero-num">{cur ? cur.km.toFixed(1) : "—"}<small>km</small></div>
-          <div className="hero-delta">{cur && prev ? `${sign(cur.km - prev.km, 1)} km vs semana anterior` : " "}</div>
+          <div className="eyebrow">Tus enfoques</div>
+          <h1 className="h1">Dashboard</h1>
         </div>
-        <div className="hero-stats">
-          <div className="hero-stat"><span className="l">Desnivel +</span><span className="v">{cur ? cur.elevation_m : "—"}<small>m</small></span></div>
-          <div className="hero-stat"><span className="l">Tiempo</span><span className="v">{cur ? (cur.seconds / 3600).toFixed(1) : "—"}<small>h</small></span></div>
-          <div className="hero-stat"><span className="l">Sesiones</span><span className="v">{cur ? cur.sessions : "—"}</span></div>
-        </div>
-        {w && (
-          <div className="spark" aria-hidden>
-            {w.map((x, k) => <i key={x.week_start} className={k === ci ? "on" : ""} style={{ height: `${Math.max(4, (x.km / maxKm) * 100)}%`, ["--k" as string]: k }} />)}
-          </div>
-        )}
-      </section>
+        <span className="muted" style={{ fontSize: 13 }}>Toca un enfoque para ampliar, filtrar y comparar</span>
+      </div>
 
-      <section className="section grid two-eq enter" style={{ ["--i" as string]: 2 }}>
+      <div className="focus-grid">
+        {groups.data ? groups.data.map((g, i) => <FocusCard key={g.key} group={g} index={i} />)
+          : [0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 360 }} />)}
+      </div>
+
+      <section className="section grid two-eq enter" style={{ ["--i" as string]: 4 }}>
         <div className="card">
-          {w ? <WeeklyChart weeks={w} highlight={ci} /> : <div className="skeleton" style={{ height: 300 }} />}
+          {w ? (
+            <WeeklyChart weeks={w} highlight={ci} color={gcolor ?? "#2457ff"}
+              extra={
+                <div className="tabs" role="group" aria-label="Enfoque">
+                  {[["", "Todo"], ...(groups.data ?? []).map((g) => [g.key, g.label])].map(([k, l]) => (
+                    <button key={k} className="tab" aria-pressed={gk === k} onClick={() => setGk(k)}>{l}</button>
+                  ))}
+                </div>} />
+          ) : <div className="skeleton" style={{ height: 300 }} />}
         </div>
-        <div className="card">
+        <div className="card tint">
           <div className="section-head">
             <h2 className="h2">Peso</h2>
             {lastKg && firstKg && <span className="mono muted" style={{ fontSize: 12 }}>{lastKg.kg} kg · {sign(lastKg.kg - firstKg.kg, 1)}</span>}
@@ -65,7 +66,7 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="section enter" style={{ ["--i" as string]: 3 }}>
+      <section className="section enter" style={{ ["--i" as string]: 5 }}>
         <div className="section-head">
           <h2 className="h2">Últimas actividades</h2>
           <Link to="/activities" className="btn">Ver todas →</Link>

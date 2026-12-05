@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, kmh, pace, speedLabel } from "./format";
+import { duration, kmh, monthRange, pace, pctDelta, speedLabel } from "./format";
 
 describe("format", () => {
   it("pace m/s → min/km", () => {
@@ -14,5 +14,11 @@ describe("format", () => {
   it("speed label por deporte", () => {
     expect(speedLabel("running", 3.3333)).toBe("5:00 /km");
     expect(speedLabel("cycling", 10)).toBe(`${kmh(10)} km/h`);
+  });
+  it("rango de mes y delta", () => {
+    expect(monthRange(2026, 2)).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    expect(monthRange(2026, 12).to).toBe("2026-12-31");
+    expect(pctDelta(150, 100)).toBe(50);
+    expect(pctDelta(5, 0)).toBeNull();
   });
 });

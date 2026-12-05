@@ -17,6 +17,13 @@ export type Lap = {
 export type ActivityDetail = Activity & { laps: Lap[] };
 export type Page = { total: number; limit: number; offset: number; items: Activity[] };
 export type Week = { week_start: string; km: number; elevation_m: number; seconds: number; sessions: number };
+export type Group = { key: string; label: string; types: string[]; count: number };
+export type Summary = {
+  sessions: number; km: number; seconds: number; elevation_m: number; avg_speed: number | null; avg_hr: number | null;
+  longest_km: number; by_type: { type_key: string; sessions: number; km: number; seconds: number }[];
+};
+export type MonthPoint = { month: string; km: number; elevation_m: number; seconds: number; sessions: number };
+export type Health = { ok: boolean; activities: number; first: string | null; last: string | null };
 export type WeightPoint = { day: string; kg: number };
 export type TypeCount = { type_key: string; count: number };
 export type Samples = {
@@ -50,16 +57,19 @@ const qs = (o: Record<string, string | number | string[] | undefined | null>) =>
 };
 
 export type ActivityFilters = {
-  q?: string; type?: string[]; date_from?: string; date_to?: string; min_km?: string; limit?: number; offset?: number;
+  q?: string; group?: string; min_elev?: string; max_elev?: string; max_km?: string; type?: string[]; date_from?: string; date_to?: string; min_km?: string; limit?: number; offset?: number;
 };
 
 export const api = {
   activities: (f: ActivityFilters) => req<Page>(`/api/activities${qs({ ...f })}`),
   activity: (id: number) => req<ActivityDetail>(`/api/activities/${id}`),
   samples: (id: number, max = 1200) => req<Samples>(`/api/activities/${id}/samples?max_points=${max}`),
-  weekly: (weeks: number) => req<Week[]>(`/api/stats/weekly?weeks=${weeks}`),
+  weekly: (weeks: number, group?: string) => req<Week[]>(`/api/stats/weekly${qs({ weeks, group })}`),
   weight: () => req<WeightPoint[]>(`/api/weight`),
-  health: () => req<{ ok: boolean; activities: number }>(`/api/health`),
+  health: () => req<Health>(`/api/health`),
+  groups: () => req<Group[]>(`/api/groups`),
+  summary: (f: ActivityFilters) => req<Summary>(`/api/stats/summary${qs({ ...f })}`),
+  monthly: (f: ActivityFilters) => req<MonthPoint[]>(`/api/stats/monthly${qs({ ...f })}`),
   types: () => req<TypeCount[]>(`/api/types`),
   syncStatus: () => req<SyncStatus>(`/api/sync`),
   startSync: () => req<SyncStatus>(`/api/sync`, { method: "POST" }),

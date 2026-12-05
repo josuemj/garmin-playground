@@ -12,7 +12,7 @@ const METRICS = {
 } as const;
 type Key = keyof typeof METRICS;
 
-export default function WeeklyChart({ weeks, highlight }: { weeks: Week[]; highlight: number }) {
+export default function WeeklyChart({ weeks, highlight, color = C.blue, extra }: { weeks: Week[]; highlight: number; color?: string; extra?: React.ReactNode }) {
   const [k, setK] = useState<Key>("km");
   const m = METRICS[k];
   const data = weeks.map((w) => ({ week: weekLabel(w.week_start), v: m.get(w), sessions: w.sessions }));
@@ -20,6 +20,7 @@ export default function WeeklyChart({ weeks, highlight }: { weeks: Week[]; highl
     <div>
       <div className="section-head">
         <h2 className="h2">Volumen semanal</h2>
+        {extra}
         <div className="tabs" role="group" aria-label="Métrica">
           {(Object.keys(METRICS) as Key[]).map((key) => (
             <button key={key} className="tab" aria-pressed={k === key} onClick={() => setK(key)}>{METRICS[key].label}</button>
@@ -32,10 +33,10 @@ export default function WeeklyChart({ weeks, highlight }: { weeks: Week[]; highl
             <CartesianGrid stroke={gridStroke} vertical={false} />
             <XAxis dataKey="week" {...axis} axisLine={axisLine} interval="preserveStartEnd" minTickGap={24} />
             <YAxis {...axis} axisLine={false} width={48} />
-            <Tooltip {...tipStyle} cursor={{ fill: C.blue100 }}
+            <Tooltip {...tipStyle} cursor={{ fill: `color-mix(in srgb, ${color} 10%, white)` }}
               formatter={(v, _n, p) => [`${m.fmt(Number(v))} · ${p.payload.sessions} ses.`, m.label]} />
             <Bar dataKey="v" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={400} animationEasing="ease-out">
-              {data.map((_, i) => <Cell key={i} fill={i === highlight ? C.blue : C.blue200} />)}
+              {data.map((_, i) => <Cell key={i} fill={color} fillOpacity={i === highlight ? 1 : 0.4} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer>

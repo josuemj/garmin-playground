@@ -4,6 +4,7 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import ActivityTable from "../components/ActivityTable";
 import { typeLabel } from "../format";
+import { TypeIcon, typeMeta } from "../typeMeta";
 
 const LIMIT = 25;
 
@@ -67,8 +68,8 @@ export default function Activities() {
           <label>Tipo</label>
           <div className="chips">
             {typesQ.data?.map((t) => (
-              <button key={t.type_key} className="chip" aria-pressed={types.includes(t.type_key)} onClick={() => toggle(t.type_key)}>
-                {typeLabel(t.type_key)}<span className="n">{t.count}</span>
+              <button key={t.type_key} className="chip typed" aria-pressed={types.includes(t.type_key)} onClick={() => toggle(t.type_key)} style={{ ["--tc" as string]: typeMeta(t.type_key).color }}>
+                <TypeIcon type={t.type_key} size={22} />{typeLabel(t.type_key)}<span className="n">{t.count}</span>
               </button>
             ))}
           </div>

@@ -166,3 +166,26 @@ def test_empty_type_filter_is_ignored(env):
     assert c.get("/api/activities?type=&limit=25").json()["total"] == 3
     assert c.get("/api/activities?type=,").json()["total"] == 3
     assert c.get("/api/stats/weekly?type=").status_code == 200
+
+
+def test_groups_summary_monthly_and_elevation_filter(env):
+    store, sessions = env
+    with sessions() as s:
+        sync_db(s, store)
+    c = TestClient(create_app(sessions, store))
+    g = {x["key"]: x for x in c.get("/api/groups").json()}
+    assert "trail_running" in g["running"]["types"] and "indoor_cycling" in g["cycling"]["types"]
+    assert g["running"]["count"] == 1 and g["cycling"]["count"] == 1 and g["other"]["count"] == 1
+    assert c.get("/api/activities?group=cycling").json()["total"] == 1
+    assert c.get("/api/activities?group=nope").status_code == 404
+    assert c.get("/api/activities?min_elev=300").json()["total"] == 1  # solo el ciclismo (500 m)
+    sm = c.get("/api/stats/summary?group=running").json()
+    assert sm["sessions"] == 1 and sm["km"] == 10.0 and sm["elevation_m"] == 100 and sm["by_type"][0]["type_key"] == "running"
+    assert abs(sm["avg_speed"] - 10000 / 3000) < 1e-6
+    both = c.get("/api/stats/summary?date_from=2026-03-01&date_to=2026-03-31").json()
+    assert both["sessions"] == 2 and both["km"] == 50.0
+    m = c.get("/api/stats/monthly?date_from=2026-01-01&date_to=2026-04-30").json()
+    assert [x["month"] for x in m] == ["2026-01", "2026-02", "2026-03", "2026-04"]
+    assert m[2]["sessions"] == 2 and m[1]["sessions"] == 1 and m[3]["sessions"] == 0
+    h = c.get("/api/health").json()
+    assert h["first"] == "2026-02-01" and h["last"] == "2026-03-04"

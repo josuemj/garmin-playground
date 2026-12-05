@@ -37,3 +37,12 @@ export const dateTime = (iso: string) =>
   new Date(iso).toLocaleString("es", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 export const weekLabel = (iso: string) =>
   new Date(iso + "T00:00").toLocaleDateString("es", { day: "numeric", month: "short" });
+
+export const monthName = (m: number, long = true) =>
+  new Date(2000, m - 1, 1).toLocaleDateString("es", { month: long ? "long" : "short" });
+export const monthLabel = (ym: string) => { const [y, m] = ym.split("-").map(Number); return `${monthName(m, false)} ${String(y).slice(2)}`; };
+/** variación porcentual; null si no hay base para comparar */
+export const pctDelta = (cur: number, prev: number) => (prev > 0 ? ((cur - prev) / prev) * 100 : null);
+export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** primer y último día del mes (m 1–12) */
+export const monthRange = (y: number, m: number) => ({ from: ymd(new Date(y, m - 1, 1)), to: ymd(new Date(y, m, 0)) });

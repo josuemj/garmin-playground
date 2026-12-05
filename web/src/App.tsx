@@ -5,6 +5,7 @@ import SyncButton from "./components/SyncButton";
 import ActivityDetail from "./pages/ActivityDetail";
 import Activities from "./pages/Activities";
 import Dashboard from "./pages/Dashboard";
+import Focus from "./pages/Focus";
 
 export default function App() {
   const nav = useNavigate();
@@ -41,6 +42,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/activities" element={<Activities />} />
+            <Route path="/focus/:group" element={<Focus />} />
             <Route path="/activities/:id" element={<ActivityDetail />} />
             <Route path="*" element={<div className="empty">Página no encontrada</div>} />
           </Routes>

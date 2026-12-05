@@ -6,6 +6,7 @@ import Laps from "../components/Laps";
 import RouteExplorer from "../components/RouteExplorer";
 import SyncedCharts from "../components/SyncedCharts";
 import Zones from "../components/Zones";
+import { TypeIcon, typeMeta } from "../typeMeta";
 import { dateTime, duration, km, num, speedLabel, typeLabel, usesPace } from "../format";
 
 export default function ActivityDetail() {
@@ -42,7 +43,7 @@ export default function ActivityDetail() {
           <div className="eyebrow">{dateTime(a.start_time)}{a.location_name ? ` · ${a.location_name}` : ""}</div>
           <h1 className="h1">{a.name || "Sin título"}</h1>
         </div>
-        <span className="tag">{typeLabel(a.type_key)}</span>
+        <span className="tag-big" style={{ color: typeMeta(a.type_key).color }}><TypeIcon type={a.type_key} size={32} />{typeLabel(a.type_key)}</span>
       </div>
 
       <div className="stats enter" style={{ ["--i" as string]: 1 }}>
