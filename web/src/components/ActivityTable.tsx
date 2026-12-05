@@ -1,0 +1,36 @@
+import { useNavigate } from "react-router-dom";
+import type { Activity } from "../api";
+import { dateShort, duration, km, num, speedLabel, typeLabel } from "../format";
+
+export default function ActivityTable({ items }: { items: Activity[] }) {
+  const nav = useNavigate();
+  if (!items.length) return <div className="empty">Sin actividades para este filtro</div>;
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Actividad</th><th>Tipo</th><th className="r">Dist.</th><th className="r">Tiempo</th>
+            <th className="r">Ritmo / vel.</th><th className="r">Desnivel</th><th className="r">FC</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((a) => (
+            <tr key={a.id} className="link" onClick={() => nav(`/activities/${a.id}`)}>
+              <td className="name-cell">
+                <a href={`/activities/${a.id}`} onClick={(e) => { e.preventDefault(); }}>{a.name || "Sin título"}</a>
+                <div className="sub">{dateShort(a.start_time)}</div>
+              </td>
+              <td><span className="tag">{typeLabel(a.type_key)}</span></td>
+              <td className="r mono">{a.distance_m ? `${km(a.distance_m, 2)} km` : "—"}</td>
+              <td className="r mono">{duration(a.duration_s)}</td>
+              <td className="r mono">{a.distance_m ? speedLabel(a.type_key, a.avg_speed) : "—"}</td>
+              <td className="r mono">{a.elevation_gain_m != null ? `${num(a.elevation_gain_m)} m` : "—"}</td>
+              <td className="r mono">{num(a.avg_hr)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

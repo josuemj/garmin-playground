@@ -39,6 +39,10 @@ POC local, un solo usuario (yo). Pensado para escalar después, pero **no diseñ
 - `src/garmin_playground/`: `client.py` (HTTP + throttling), `config.py`, `store.py` (archivos), `export.py` (rango + sync semanal que se salta lo ya exportado), `analyze.py` (comparación de la última actividad), `cli.py` (`garmin export | latest | analyze | sync-week | check`).
 - Rango de interés: **2025-01-01 → 2026-11-30**.
 
+- **DB + API + web (hecho):** `models.py`/`db.py`/`migrations/` (SQLAlchemy + Alembic), `fitparse.py` + `ingest.py` (`garmin rebuild-db`, idempotente, tolera FIT rotos), `api/app.py` (FastAPI) y `web/` (React + Vite + TanStack Query + Recharts + Leaflet, sistema de diseño x-ai).
+- **Correr local:** `garmin rebuild-db` · `garmin serve` (API en :8000) · `cd web && npm install && npm run dev` (UI en :5173, proxy `/api`). Tests: `pytest` y `cd web && npm test`.
+- El botón "Sincronizar" llama `POST /api/sync` (job en segundo plano) y consulta `GET /api/sync` para el progreso.
+
 ## Siguiente (por fases)
 1. **Backend de datos:** parser FIT → tablas `activities`, `samples` (1 fila por muestra), `laps`, `weight`; comando `garmin rebuild-db`.
 2. **API (FastAPI):**
