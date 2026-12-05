@@ -2,7 +2,7 @@
 @import "@fontsource/geist-mono/400.css";
 @import "@fontsource/geist-sans/400.css";
 @import "@fontsource/geist-sans/500.css";
-@import "leaflet/dist/leaflet.css";
+@import "maplibre-gl/dist/maplibre-gl.css";
 @import "./tokens.css";
 
 :root {
@@ -109,14 +109,9 @@ tr.link { cursor: pointer; }
 .chart-row:last-child { border-bottom: 0; }
 .chart-title { display: flex; justify-content: space-between; font-family: var(--font-display); font-size: var(--text-xs); letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
 .chart-title b { color: var(--fg); font-weight: 400; }
-.map-box { height: 420px; border: 1px solid var(--border); background: var(--surface); }
-.leaflet-container { background: #181b20; font-family: var(--font-body); height: 100%; }
-.leaflet-control-attribution { background: rgba(31,34,40,.8) !important; color: var(--muted) !important; }
-.leaflet-control-attribution a { color: var(--fg-2) !important; }
 .zones { display: grid; gap: 8px; }
 .zone { display: grid; grid-template-columns: 28px 1fr 104px; gap: 12px; align-items: center; font-family: var(--font-display); font-size: var(--text-xs); }
 .zone > span:last-child { white-space: nowrap; }
-.tiles-dark { filter: invert(1) grayscale(1) brightness(0.75) contrast(1.1); }
 .zone .bar { height: 8px; background: var(--surface-warm); }
 .zone .bar i { display: block; height: 100%; background: var(--fg); transform-origin: left; animation: grow 500ms var(--ease-out) both; }
 .back { font-size: var(--text-sm); color: var(--muted); display: inline-block; margin-bottom: var(--space-6); }
@@ -142,3 +137,24 @@ tr.link { cursor: pointer; }
   .zone .bar i, .skeleton, .spin { animation: none; }
   * { transition-duration: 0.01ms !important; }
 }
+
+/* ── Explorador de ruta (2D/3D) ──────────────────── */
+.explorer { border: 1px solid var(--border); background: var(--surface); }
+.ex-bar { display: flex; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); align-items: center; }
+.ex-bar .spacer { margin-left: auto; }
+.ex-map { position: relative; height: clamp(380px, 62vh, 620px); background: #181b20; }
+.ex-map .maplibregl-map { position: absolute; inset: 0; }
+.ex-hud { position: absolute; left: var(--space-4); bottom: var(--space-4); display: flex; gap: var(--space-6); flex-wrap: wrap; background: rgba(31,34,40,.86); border: 1px solid var(--border); padding: 10px 14px; z-index: 2; pointer-events: none; }
+.ex-hud div { font-family: var(--font-display); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.ex-hud b { text-transform: none; display: block; font-weight: 300; font-size: 20px; line-height: 1.1; color: var(--fg); letter-spacing: 0; white-space: nowrap; }
+.ex-prof { height: 140px; border-top: 1px solid var(--border); }
+.ex-prof canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+.ex-pin { font-family: var(--font-display); font-size: 11px; letter-spacing: .5px; text-transform: uppercase; background: rgba(31,34,40,.9); border: 1px solid var(--border-strong, rgba(255,255,255,.2)); padding: 2px 8px; white-space: nowrap; transform: translateY(-10px); }
+.ex-pin small { display: block; color: var(--muted); font-size: 10px; }
+.ex-dot { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #1f2228; box-shadow: 0 0 0 4px rgba(255,255,255,.3); }
+.ex-map .maplibregl-ctrl-attrib { background: rgba(31,34,40,.8); color: var(--muted); }
+.ex-map .maplibregl-ctrl-attrib a { color: var(--fg-2); }
+.ex-map .maplibregl-ctrl-group { background: var(--bg); border: 1px solid var(--border); border-radius: 0; box-shadow: none; }
+.ex-map .maplibregl-ctrl-group button + button { border-top: 1px solid var(--border); }
+.ex-map .maplibregl-ctrl-icon { filter: invert(1); }
+@media (max-width: 720px) { .ex-hud { gap: 12px; padding: 8px 10px; } .ex-hud b { font-size: 16px; } .ex-bar .spacer { margin-left: 0; } }

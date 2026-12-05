@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import Laps from "../components/Laps";
-import RouteMap from "../components/RouteMap";
+import RouteExplorer from "../components/RouteExplorer";
 import SyncedCharts from "../components/SyncedCharts";
 import Zones from "../components/Zones";
 import { dateTime, duration, km, num, speedLabel, typeLabel, usesPace } from "../format";
@@ -13,7 +13,7 @@ export default function ActivityDetail() {
   const [hover, setHover] = useState<number | null>(null);
   const act = useQuery({ queryKey: ["activity", id], queryFn: () => api.activity(id) });
   const hasSeries = act.data?.has_samples;
-  const samples = useQuery({ queryKey: ["samples", id], queryFn: () => api.samples(id), enabled: !!hasSeries });
+  const samples = useQuery({ queryKey: ["samples", id], queryFn: () => api.samples(id, 2000), enabled: !!hasSeries });
 
   if (act.isError) return <div className="error">No se encontró la actividad. <Link to="/activities" className="muted">Volver</Link></div>;
   if (!act.data) return <div className="skeleton" style={{ height: 400 }} />;
@@ -60,8 +60,8 @@ export default function ActivityDetail() {
 
       {a.has_gps && s?.lat && s.lon && (
         <section className="section enter" style={{ ["--i" as string]: 3 }}>
-          <div className="section-head"><h2 className="h2">Ruta</h2></div>
-          <RouteMap lat={s.lat} lon={s.lon} hover={hover} />
+          <div className="section-head"><h2 className="h2">Ruta</h2><span className="mono muted" style={{ fontSize: 12 }}>2D · 3D · recorrido</span></div>
+          <RouteExplorer samples={s} typeKey={a.type_key} startTime={a.start_time} hover={hover} />
         </section>
       )}
 
