@@ -55,3 +55,6 @@ def get_token() -> str:
 def get_api_base() -> str:
     load_dotenv()
     return os.environ.get("GARMIN_API_BASE", "https://personal.connectapi.garmin.com")
+
+
+DB_PATH = Path(os.environ.get("GARMIN_DB_PATH", DATA_DIR / "garmin.db"))

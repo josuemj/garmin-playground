@@ -38,3 +38,7 @@ class Store:
 
     def save_weight(self, w: list) -> None:
         self._w(self.root / "weight.json", w)
+
+    def load_weight(self) -> list[dict]:
+        p = self.root / "weight.json"
+        return json.loads(p.read_text()) if p.exists() else []

@@ -1,0 +1,139 @@
+"""API FastAPI: única puerta del frontend a los datos."""
+from datetime import date, datetime, timedelta
+from typing import Annotated, Callable
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, sessionmaker
+
+from .. import config
+from ..db import make_engine, make_session_factory, migrate
+from ..models import Activity, Lap, Sample, Weight
+from ..store import Store
+from .sync_job import SyncJob, default_client
+
+SAMPLE_FIELDS = ("distance_m", "hr", "speed", "altitude", "lat", "lon", "cadence", "power", "temperature")
+
+
+def activity_dict(a: Activity) -> dict:
+    return {c.name: (getattr(a, c.name).isoformat() if isinstance(getattr(a, c.name), datetime)
+                     else getattr(a, c.name)) for c in Activity.__table__.columns}
+
+
+def lap_dict(lap: Lap) -> dict:
+    return {c.name: getattr(lap, c.name) for c in Lap.__table__.columns if c.name != "activity_id"}
+
+
+def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | None" = None,
+               client_factory: Callable = default_client) -> FastAPI:
+    if sessions is None:
+        engine = make_engine()
+        migrate(engine)  # idempotente: crea la DB vacía si aún no existe
+        sessions = make_session_factory(engine)
+    store = store or Store(config.DATA_DIR)
+    job = SyncJob(sessions, store, client_factory)
+    app = FastAPI(title="garmin-playground")
+    app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+                       allow_methods=["*"], allow_headers=["*"])
+
+    def get_session():
+        with sessions() as s:
+            yield s
+
+    Db = Annotated[Session, Depends(get_session)]
+
+    @app.get("/api/types")
+    def types(db: Db):
+        rows = db.execute(select(Activity.type_key, func.count()).group_by(Activity.type_key)
+                          .order_by(func.count().desc())).all()
+        return [{"type_key": k, "count": n} for k, n in rows]
+
+    @app.get("/api/activities")
+    def list_activities(
+        db: Db,
+        type: Annotated[list[str] | None, Query()] = None,
+        date_from: date | None = None, date_to: date | None = None,
+        min_km: float | None = None, max_km: float | None = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50, offset: Annotated[int, Query(ge=0)] = 0,
+    ):
+        q = select(Activity)
+        if type:
+            q = q.where(Activity.type_key.in_([t for x in type for t in x.split(",")]))
+        if date_from:
+            q = q.where(Activity.start_time >= datetime.combine(date_from, datetime.min.time()))
+        if date_to:
+            q = q.where(Activity.start_time < datetime.combine(date_to + timedelta(days=1), datetime.min.time()))
+        if min_km is not None:
+            q = q.where(Activity.distance_m >= min_km * 1000)
+        if max_km is not None:
+            q = q.where(Activity.distance_m <= max_km * 1000)
+        total = db.scalar(select(func.count()).select_from(q.subquery()))
+        rows = db.scalars(q.order_by(Activity.start_time.desc()).limit(limit).offset(offset)).all()
+        return {"total": total, "limit": limit, "offset": offset, "items": [activity_dict(a) for a in rows]}
+
+    @app.get("/api/activities/{activity_id}")
+    def get_activity(activity_id: int, db: Db):
+        a = db.get(Activity, activity_id)
+        if not a:
+            raise HTTPException(404, "Actividad no encontrada")
+        laps = db.scalars(select(Lap).where(Lap.activity_id == activity_id).order_by(Lap.idx)).all()
+        return {**activity_dict(a), "laps": [lap_dict(x) for x in laps]}
+
+    @app.get("/api/activities/{activity_id}/samples")
+    def get_samples(activity_id: int, db: Db, max_points: Annotated[int, Query(ge=10, le=5000)] = 1000):
+        if not db.get(Activity, activity_id):
+            raise HTTPException(404, "Actividad no encontrada")
+        rows = db.scalars(select(Sample).where(Sample.activity_id == activity_id).order_by(Sample.t)).all()
+        n = len(rows)
+        if n > max_points:  # índices equiespaciados, siempre incluye primero y último
+            idx = sorted({round(i * (n - 1) / (max_points - 1)) for i in range(max_points)})
+            rows = [rows[i] for i in idx]
+        out = {"count": n, "returned": len(rows), "t": [r.t for r in rows]}
+        for f in SAMPLE_FIELDS:
+            col = [getattr(r, f) for r in rows]
+            out[f] = col if any(v is not None for v in col) else None  # series ausente → null
+        return out
+
+    @app.get("/api/stats/weekly")
+    def weekly(db: Db, weeks: Annotated[int, Query(ge=1, le=156)] = 26,
+               type: Annotated[list[str] | None, Query()] = None):
+        today = date.today()
+        this_monday = today - timedelta(days=today.weekday())
+        first = this_monday - timedelta(weeks=weeks - 1)
+        q = select(Activity).where(Activity.start_time >= datetime.combine(first, datetime.min.time()))
+        if type:
+            q = q.where(Activity.type_key.in_([t for x in type for t in x.split(",")]))
+        buckets = {first + timedelta(weeks=i): {"week_start": (first + timedelta(weeks=i)).isoformat(),
+                                                 "km": 0.0, "elevation_m": 0.0, "seconds": 0.0, "sessions": 0}
+                   for i in range(weeks)}
+        for a in db.scalars(q):
+            d = a.start_time.date()
+            b = buckets.get(d - timedelta(days=d.weekday()))
+            if b:
+                b["km"] += (a.distance_m or 0) / 1000
+                b["elevation_m"] += a.elevation_gain_m or 0
+                b["seconds"] += a.duration_s or 0
+                b["sessions"] += 1
+        return [{**b, "km": round(b["km"], 2), "elevation_m": round(b["elevation_m"]),
+                 "seconds": round(b["seconds"])} for b in buckets.values()]
+
+    @app.get("/api/weight")
+    def get_weight(db: Db, date_from: date | None = None, date_to: date | None = None):
+        q = select(Weight).order_by(Weight.day)
+        if date_from:
+            q = q.where(Weight.day >= date_from)
+        if date_to:
+            q = q.where(Weight.day <= date_to)
+        return [{"day": w.day.isoformat(), "kg": w.kg} for w in db.scalars(q)]
+
+    @app.post("/api/sync", status_code=202)
+    def start_sync():
+        started = job.start()
+        return {"started": started, **job.as_dict()}
+
+    @app.get("/api/sync")
+    def sync_status():
+        return job.as_dict()
+
+    return app

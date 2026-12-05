@@ -43,6 +43,9 @@ def _main(argv: list[str] | None = None) -> None:
     e.add_argument("--no-details", action="store_true")
     e.add_argument("--weight", action="store_true", help="Incluye peso")
     e.add_argument("--force", action="store_true")
+    sub.add_parser("rebuild-db", help="Borra y reconstruye la DB desde data/")
+    sv = sub.add_parser("serve", help="Levanta la API (FastAPI) en local")
+    sv.add_argument("--port", type=int, default=8000)
     sub.add_parser("check", help="Diagnostica token y cabeceras (no imprime el token)")
     sub.add_parser("sync-week", help="Job semanal: exporta solo si falta algo")
     sub.add_parser("latest", help="Baja lo reciente y analiza la última actividad")
@@ -53,6 +56,11 @@ def _main(argv: list[str] | None = None) -> None:
 
     if args.cmd == "check":
         _check()
+    elif args.cmd == "rebuild-db":
+        _rebuild_db(store)
+    elif args.cmd == "serve":
+        import uvicorn
+        uvicorn.run("garmin_playground.api.app:create_app", factory=True, host="127.0.0.1", port=args.port)
     elif args.cmd == "export":
         c = _client()
         print(export_range(c, store, args.start, args.end,
@@ -71,6 +79,18 @@ def _main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def _rebuild_db(store: Store) -> None:
+    from .db import make_engine, make_session_factory, migrate
+    from .ingest import sync_db
+
+    for suffix in ("", "-wal", "-shm"):
+        config.DB_PATH.with_name(config.DB_PATH.name + suffix).unlink(missing_ok=True)
+    engine = make_engine()
+    migrate(engine)
+    with make_session_factory(engine)() as session:
+        print(sync_db(session, store, progress=lambda m: print(f"  {m}", flush=True)))
 
 
 def _check() -> None:

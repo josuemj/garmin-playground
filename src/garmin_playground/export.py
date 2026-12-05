@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import Callable
 
 from .client import GarminClient, GarminHTTPError
 from .store import Store
@@ -23,7 +24,8 @@ class Result:
 
 
 def export_range(client: GarminClient, store: Store, start: date, end: date,
-                 details: bool = True, force: bool = False) -> Result:
+                 details: bool = True, force: bool = False,
+                 on_progress: Callable[[str], None] | None = None) -> Result:
     """Exporta actividades del rango. Solo baja lo que falta (salvo force)."""
     res = Result()
     known = store.known_ids()
@@ -34,8 +36,10 @@ def export_range(client: GarminClient, store: Store, start: date, end: date,
         if is_new or force:
             store.save_summary(a)
         if details and (is_new or force or not store.has_details(aid)):
-            print(f"[{res.listed}] {str(a.get('startTimeLocal',''))[:10]} "
-                  f"{a.get('activityName','')} ({aid})", flush=True)
+            msg = f"[{res.listed}] {str(a.get('startTimeLocal',''))[:10]} {a.get('activityName','')} ({aid})"
+            print(msg, flush=True)
+            if on_progress:
+                on_progress(msg)
             try:
                 d = client.activity_details(aid)
                 if d:
@@ -70,7 +74,12 @@ def sync_week(client: GarminClient, store: Store, day: date) -> Result:
     return export_range(client, store, start, end)
 
 
-def export_weight(client: GarminClient, store: Store, start: date, end: date) -> None:
+def export_weight(client: GarminClient, store: Store, start: date, end: date,
+                  merge: bool = False) -> None:
     w = client.weight(start, end)
+    if w and merge:  # conserva lo ya exportado; lo nuevo gana por calendarDate
+        by_day = {r["calendarDate"]: r for r in store.load_weight()}
+        by_day.update({r["calendarDate"]: r for r in w})
+        w = [by_day[k] for k in sorted(by_day)]
     if w:
         store.save_weight(w)
