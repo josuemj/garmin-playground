@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Datos personales (GPS, salud): nunca al repo
+data/*
+!data/.gitkeep
+*.db
+*.sqlite
+node_modules/
+web/dist/
