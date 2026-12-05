@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Week } from "../api";
 import { hours, weekLabel } from "../format";
-import { axis, tipStyle } from "./Tooltip";
+import { C } from "../theme";
+import { axis, axisLine, gridStroke, tipStyle } from "./Tooltip";
 
 const METRICS = {
   km: { label: "Km", get: (w: Week) => w.km, fmt: (v: number) => `${v.toFixed(1)} km` },
@@ -28,13 +29,13 @@ export default function WeeklyChart({ weeks, highlight }: { weeks: Week[]; highl
       <div style={{ height: 260 }}>
         <ResponsiveContainer>
           <BarChart data={data} margin={{ top: 8, right: 0, left: -12, bottom: 0 }}>
-            <CartesianGrid stroke="rgba(255,255,255,.06)" vertical={false} />
-            <XAxis dataKey="week" {...axis} axisLine={{ stroke: "rgba(255,255,255,.1)" }} interval="preserveStartEnd" minTickGap={24} />
+            <CartesianGrid stroke={gridStroke} vertical={false} />
+            <XAxis dataKey="week" {...axis} axisLine={axisLine} interval="preserveStartEnd" minTickGap={24} />
             <YAxis {...axis} axisLine={false} width={48} />
-            <Tooltip {...tipStyle} cursor={{ fill: "rgba(255,255,255,.05)" }}
+            <Tooltip {...tipStyle} cursor={{ fill: C.blue100 }}
               formatter={(v, _n, p) => [`${m.fmt(Number(v))} · ${p.payload.sessions} ses.`, m.label]} />
-            <Bar dataKey="v" isAnimationActive animationDuration={400} animationEasing="ease-out">
-              {data.map((_, i) => <Cell key={i} fill="#fff" fillOpacity={i === highlight ? 1 : 0.4} />)}
+            <Bar dataKey="v" radius={[4, 4, 0, 0]} isAnimationActive animationDuration={400} animationEasing="ease-out">
+              {data.map((_, i) => <Cell key={i} fill={i === highlight ? C.blue : C.blue200} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer>

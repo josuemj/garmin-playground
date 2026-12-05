@@ -2,7 +2,8 @@ import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, T
 import type { Samples } from "../api";
 import { usesPace } from "../format";
 import { buildSeries, type Point } from "./series";
-import { axis, tipStyle } from "./Tooltip";
+import { C } from "../theme";
+import { axis, axisLine, gridStroke, tipStyle } from "./Tooltip";
 
 const mmss = (v: number) => `${Math.floor(v)}:${String(Math.round((v % 1) * 60)).padStart(2, "0")}`.replace(/:60$/, ":00");
 
@@ -37,10 +38,10 @@ export default function SyncedCharts({ samples, typeKey, onHover }: { samples: S
             onHover(i == null ? null : Number(i));
           },
         };
-        const x = <XAxis dataKey="x" type="number" domain={["dataMin", "dataMax"]} {...axis} axisLine={{ stroke: "rgba(255,255,255,.1)" }} hide={!last} tickFormatter={(v) => `${Number(v).toFixed(xUnit === "km" ? 1 : 0)}`} unit={` ${xUnit}`} height={last ? 24 : 0} />;
+        const x = <XAxis dataKey="x" type="number" domain={["dataMin", "dataMax"]} {...axis} axisLine={axisLine} hide={!last} tickFormatter={(v) => `${Number(v).toFixed(xUnit === "km" ? 1 : 0)}`} unit={` ${xUnit}`} height={last ? 24 : 0} />;
         const y = <YAxis {...axis} axisLine={false} width={48} reversed={d.reverse} domain={d.domain} tickFormatter={(v) => d.fmt(Number(v))} allowDecimals={false} />;
         const tip = <Tooltip {...tipStyle} labelFormatter={(v) => `${Number(v).toFixed(2)} ${xUnit}`} formatter={(v) => [`${d.fmt(Number(v))} ${d.unit}`, d.title]} />;
-        const grid = <CartesianGrid stroke="rgba(255,255,255,.06)" vertical={false} />;
+        const grid = <CartesianGrid stroke={gridStroke} vertical={false} />;
         return (
           <div key={d.key} className="chart-row">
             <div className="chart-title"><span>{d.title}</span><b>{d.unit}</b></div>
@@ -48,11 +49,11 @@ export default function SyncedCharts({ samples, typeKey, onHover }: { samples: S
               <ResponsiveContainer>
                 {d.area ? (
                   <AreaChart {...common}>{grid}{x}{y}{tip}
-                    <Area dataKey={d.key} type="monotone" stroke="#fff" strokeWidth={1.25} fill="#fff" fillOpacity={0.08} dot={false} isAnimationActive={false} connectNulls />
+                    <Area dataKey={d.key} type="monotone" stroke={C.blue} strokeWidth={1.75} fill={C.blue} fillOpacity={0.12} dot={false} isAnimationActive={false} connectNulls />
                   </AreaChart>
                 ) : (
                   <LineChart {...common}>{grid}{x}{y}{tip}
-                    <Line dataKey={d.key} type="monotone" stroke="#fff" strokeOpacity={d.key === "hr" ? 1 : 0.85} strokeWidth={1.25} dot={false} isAnimationActive={false} connectNulls />
+                    <Line dataKey={d.key} type="monotone" stroke={C.blue} strokeWidth={1.5} dot={false} isAnimationActive={false} connectNulls />
                   </LineChart>
                 )}
               </ResponsiveContainer>

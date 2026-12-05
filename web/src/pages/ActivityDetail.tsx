@@ -46,8 +46,8 @@ export default function ActivityDetail() {
       </div>
 
       <div className="stats enter" style={{ ["--i" as string]: 1 }}>
-        {stats.map(([l, v, u]) => (
-          <div key={l} className="stat"><div className="label">{l}</div><div className="value">{v}<small>{u}</small></div></div>
+        {stats.map(([l, v, u], n) => (
+          <div key={l} className={n === 0 ? "stat hl" : "stat"}><div className="label">{l}</div><div className="value">{v}<small>{u}</small></div></div>
         ))}
       </div>
 
@@ -65,7 +65,7 @@ export default function ActivityDetail() {
         </section>
       )}
 
-      <div className="grid two" style={{ marginTop: "var(--space-12)", alignItems: "start" }}>
+      <div className="grid two" style={{ marginTop: "48px", alignItems: "start" }}>
         {a.laps.length > 0 && (
           <section className="enter" style={{ ["--i" as string]: 4, minWidth: 0 }}>
             <div className="section-head"><h2 className="h2">Laps</h2><span className="mono muted" style={{ fontSize: 13 }}>{a.laps.length}</span></div>
@@ -80,7 +80,7 @@ export default function ActivityDetail() {
         )}
       </div>
 
-      {!a.has_samples && <div className="empty" style={{ marginTop: "var(--space-12)" }}>Sin archivo FIT utilizable: solo hay resumen para esta actividad.</div>}
+      {!a.has_samples && <div className="empty" style={{ marginTop: "48px" }}>Sin archivo FIT utilizable: solo hay resumen para esta actividad.</div>}
     </>
   );
 }

@@ -2,6 +2,7 @@ import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Samples } from "../api";
+import { C } from "../theme";
 import { duration, speedLabel } from "../format";
 import {
   bearing, buildRoute, gradientExpr, idxAtDist, lerpAt, mix, PAL_ELE, PAL_HR, PAL_SPD, ptIndexForSample, range,
@@ -28,7 +29,7 @@ const STYLE: maplibregl.StyleSpecification = {
     hs: { type: "raster-dem", tiles: [DEM], encoding: "terrarium", tileSize: 256, maxzoom: 14 },
   },
   layers: [
-    { id: "bg", type: "background", paint: { "background-color": "#181b20" } },
+    { id: "bg", type: "background", paint: { "background-color": C.blue100 } },
     { id: "sat", type: "raster", source: "sat", paint: { "raster-saturation": -0.1, "raster-contrast": 0.08 } },
     { id: "topo", type: "raster", source: "topo", layout: { visibility: "none" } },
     { id: "dark", type: "raster", source: "dark", layout: { visibility: "none" }, paint: { "raster-saturation": -1, "raster-brightness-max": 0.45, "raster-contrast": 0.25 } },
@@ -90,7 +91,7 @@ export default function RouteExplorer({ samples, typeKey, startTime, hover }: Pr
     const yv = series[key].vals, [lo0, hi0] = series[key].rg;
     const pad = (hi0 - lo0) * 0.08, lo = lo0 - pad, hi = hi0 + pad;
     const px = (d: number) => L + (d / (D || 1)) * iw, py = (v: number) => T + (1 - (v - lo) / (hi - lo || 1)) * ih;
-    x.font = "10px 'Geist Mono', monospace"; x.fillStyle = "rgba(255,255,255,.5)"; x.strokeStyle = "rgba(255,255,255,.08)"; x.lineWidth = 1;
+    x.font = "10px 'Geist Mono', monospace"; x.fillStyle = C.muted; x.strokeStyle = C.lineSoft; x.lineWidth = 1;
     for (let k = 0; k <= 3; k++) {
       const v = lo + ((hi - lo) * k) / 3; x.beginPath(); x.moveTo(L, py(v)); x.lineTo(L + iw, py(v)); x.stroke();
       x.textAlign = "right"; x.fillText(key === "spd" ? (v * 3.6).toFixed(0) : String(Math.round(v)), L - 6, py(v) + 3);
@@ -103,15 +104,15 @@ export default function RouteExplorer({ samples, typeKey, startTime, hover }: Pr
     for (let i = 1; i < pts.length; i++) {
       const v = yv[i]; if (v == null) continue;
       const cv_ = cs.vals[i];
-      x.fillStyle = mix(cs.pal, ((cv_ ?? cs.rg[0]) - cs.rg[0]) / (cs.rg[1] - cs.rg[0] || 1)); x.globalAlpha = 0.85;
+      x.fillStyle = mix(cs.pal, ((cv_ ?? cs.rg[0]) - cs.rg[0]) / (cs.rg[1] - cs.rg[0] || 1)); x.globalAlpha = 0.9;
       x.fillRect(px(pts[i - 1].d), py(v), Math.max(1, px(pts[i].d) - px(pts[i - 1].d)) + 0.5, T + ih - py(v));
     }
     x.globalAlpha = 1; x.beginPath(); let started = false;
     for (let i = 0; i <= last; i++) { const v = yv[i]; if (v == null) continue; started ? x.lineTo(px(pts[i].d), py(v)) : x.moveTo(px(pts[i].d), py(v)); started = true; }
-    x.strokeStyle = "#fff"; x.lineWidth = 1.2; x.stroke();
+    x.strokeStyle = C.ink; x.lineWidth = 1.4; x.stroke();
     const p = pts[cur.current], cx = px(pos.current);
-    x.strokeStyle = "#fff"; x.lineWidth = 1.5; x.beginPath(); x.moveTo(cx, T); x.lineTo(cx, T + ih); x.stroke();
-    if (yv[cur.current] != null) { x.fillStyle = "#fff"; x.beginPath(); x.arc(cx, py(yv[cur.current]!), 4, 0, 7); x.fill(); }
+    x.strokeStyle = C.blue; x.lineWidth = 2; x.beginPath(); x.moveTo(cx, T); x.lineTo(cx, T + ih); x.stroke();
+    if (yv[cur.current] != null) { x.fillStyle = C.blue; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.arc(cx, py(yv[cur.current]!), 5, 0, 7); x.fill(); x.stroke(); }
     void p;
   }
 
@@ -159,9 +160,9 @@ export default function RouteExplorer({ samples, typeKey, startTime, hover }: Pr
       m.addSource("route", { type: "geojson", lineMetrics: true, data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } } });
       m.addSource("done", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords.slice(0, 2) } } });
       const w = ["interpolate", ["linear"], ["zoom"], 10, 2.5, 15, 7] as maplibregl.ExpressionSpecification;
-      m.addLayer({ id: "casing", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#111", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 4, 15, 10], "line-opacity": 0.7 } });
+      m.addLayer({ id: "casing", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 15, 12], "line-opacity": 0.95 } });
       m.addLayer({ id: "route", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-width": w, "line-gradient": ["interpolate", ["linear"], ["line-progress"], 0, "#fff", 1, "#fff"] } });
-      m.addLayer({ id: "done", type: "line", source: "done", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#fff", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 15, 3], "line-opacity": 0.9 } });
+      m.addLayer({ id: "done", type: "line", source: "done", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": C.ink, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 15, 2.5], "line-opacity": 0.9 } });
       new maplibregl.Marker({ element: pin("Salida", ""), anchor: "bottom" }).setLngLat([pts[0].lon, pts[0].lat]).addTo(m);
       if (hasAlt) {
         const hi = pts.reduce((a, p) => ((p.alt ?? -1e9) > (a.alt ?? -1e9) ? p : a));

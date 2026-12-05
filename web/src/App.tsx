@@ -9,7 +9,10 @@ export default function App() {
     <>
       <header className="nav">
         <div className="wrap">
-          <NavLink to="/" className="brand">Garmin / Playground</NavLink>
+          <NavLink to="/" className="brand">
+            <svg className="brand-mark" viewBox="0 0 28 28" aria-hidden><path d="M5 20 L11 11 L15 16 L19 8 L23 20" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <span>Garmin Playground</span>
+          </NavLink>
           <NavLink to="/" end className="nav-link">Dashboard</NavLink>
           <NavLink to="/activities" className="nav-link">Actividades</NavLink>
           <SyncButton />

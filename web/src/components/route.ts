@@ -3,9 +3,9 @@ import type { Samples } from "../api";
 export type RoutePt = { lat: number; lon: number; alt: number | null; hr: number | null; spd: number | null; t: number; d: number; si: number };
 export type Palette = [number, string][];
 
-export const PAL_ELE: Palette = [[0, "#4f9a6a"], [.35, "#e8d25a"], [.6, "#f08a32"], [.82, "#d63a1f"], [1, "#ffffff"]];
-export const PAL_HR: Palette = [[0, "#5aa0ff"], [.35, "#62c46e"], [.6, "#f2cf3a"], [.8, "#ff5a1c"], [1, "#c4102a"]];
-export const PAL_SPD: Palette = [[0, "#c4102a"], [.35, "#f08a32"], [.65, "#e8d25a"], [1, "#62c46e"]];
+export const PAL_ELE: Palette = [[0, "#8fd3ff"], [.4, "#3d8bff"], [.75, "#1d3fe0"], [1, "#0a1a6b"]];
+export const PAL_HR: Palette = [[0, "#7fc6ff"], [.4, "#2457ff"], [.7, "#ff8a3d"], [1, "#e5173f"]];
+export const PAL_SPD: Palette = [[0, "#cfe0ff"], [.5, "#4d86ff"], [1, "#0b2fd1"]];
 
 export function haversine(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const R = 6371000, rad = Math.PI / 180;
