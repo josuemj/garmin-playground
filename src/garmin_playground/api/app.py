@@ -1,6 +1,6 @@
 """API FastAPI: única puerta del frontend a los datos."""
 from datetime import date, datetime, timedelta
-from typing import Annotated, Callable
+from typing import Annotated, Callable, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -198,6 +198,47 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
             y, m = (y + 1, 1) if m == 12 else (y, m + 1)
         for a in rows:
             b = buckets.get(a.start_time.strftime("%Y-%m"))
+            if b:
+                b["km"] += (a.distance_m or 0) / 1000
+                b["elevation_m"] += a.elevation_gain_m or 0
+                b["seconds"] += a.duration_s or 0
+                b["sessions"] += 1
+        return [{**b, "km": round(b["km"], 2), "elevation_m": round(b["elevation_m"]), "seconds": round(b["seconds"])}
+                for b in buckets.values()]
+
+    @app.get("/api/stats/series")
+    def series(db: Db, granularity: Literal["week", "month", "year"] = "week",
+               type: Annotated[list[str] | None, Query()] = None, group: str | None = None,
+               date_from: date | None = None, date_to: date | None = None,
+               min_km: float | None = None, max_km: float | None = None,
+               min_elev: float | None = None, max_elev: float | None = None):
+        """Volumen por semana (lunes), mes o año. Sin date_from: semanas = últimas 26; mes/año = todo."""
+        last = date_to or date.today()
+        if not date_from and granularity == "week":
+            date_from = last - timedelta(days=last.weekday()) - timedelta(weeks=25)
+        rows = db.scalars(apply_filters(select(Activity), type, group, date_from, date_to, min_km, max_km,
+                                        min_elev, max_elev)).all()
+        first = date_from or min((a.start_time.date() for a in rows), default=last)
+
+        def start_of(d: date) -> date:
+            if granularity == "week":
+                return d - timedelta(days=d.weekday())
+            return date(d.year, d.month if granularity == "month" else 1, 1)
+
+        def step(d: date) -> date:
+            if granularity == "week":
+                return d + timedelta(weeks=1)
+            if granularity == "year":
+                return date(d.year + 1, 1, 1)
+            return date(d.year + (d.month == 12), d.month % 12 + 1, 1)
+
+        buckets: dict[date, dict] = {}
+        cur, end = start_of(first), start_of(last)
+        while cur <= end:
+            buckets[cur] = {"start": cur.isoformat(), "km": 0.0, "elevation_m": 0.0, "seconds": 0.0, "sessions": 0}
+            cur = step(cur)
+        for a in rows:
+            b = buckets.get(start_of(a.start_time.date()))
             if b:
                 b["km"] += (a.distance_m or 0) / 1000
                 b["elevation_m"] += a.elevation_gain_m or 0

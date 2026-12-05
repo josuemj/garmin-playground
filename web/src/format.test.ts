@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, kmh, monthRange, pace, pctDelta, speedLabel } from "./format";
+import { currentVsPrevious, duration, kmh, monthRange, pace, pctDelta, periodLabel, speedLabel } from "./format";
 
 describe("format", () => {
   it("pace m/s → min/km", () => {
@@ -20,5 +20,16 @@ describe("format", () => {
     expect(monthRange(2026, 12).to).toBe("2026-12-31");
     expect(pctDelta(150, 100)).toBe(50);
     expect(pctDelta(5, 0)).toBeNull();
+  });
+  it("periodo en curso vs anterior con los mismos días", () => {
+    const fri = new Date(2026, 11, 4); // viernes 4 dic 2026
+    expect(currentVsPrevious("week", fri)).toMatchObject({ cur: { from: "2026-11-30", to: "2026-12-04" }, prev: { from: "2026-11-23", to: "2026-11-27" } });
+    expect(currentVsPrevious("month", fri)).toMatchObject({ cur: { from: "2026-12-01", to: "2026-12-04" }, prev: { from: "2026-11-01", to: "2026-11-04" } });
+    expect(currentVsPrevious("year", fri)).toMatchObject({ cur: { from: "2026-01-01", to: "2026-12-04" }, prev: { from: "2025-01-01", to: "2025-12-04" } });
+    expect(currentVsPrevious("month", new Date(2026, 2, 31)).prev.to).toBe("2026-02-28"); // febrero más corto
+  });
+  it("etiquetas de periodo", () => {
+    expect(periodLabel("year", "2026-01-01")).toBe("2026");
+    expect(periodLabel("month", "2026-12-01")).toMatch(/26$/);
   });
 });

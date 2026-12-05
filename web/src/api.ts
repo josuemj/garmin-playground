@@ -22,7 +22,7 @@ export type Summary = {
   sessions: number; km: number; seconds: number; elevation_m: number; avg_speed: number | null; avg_hr: number | null;
   longest_km: number; by_type: { type_key: string; sessions: number; km: number; seconds: number }[];
 };
-export type MonthPoint = { month: string; km: number; elevation_m: number; seconds: number; sessions: number };
+export type SeriesPoint = { start: string; km: number; elevation_m: number; seconds: number; sessions: number };
 export type Health = { ok: boolean; activities: number; first: string | null; last: string | null };
 export type WeightPoint = { day: string; kg: number };
 export type TypeCount = { type_key: string; count: number };
@@ -69,7 +69,7 @@ export const api = {
   health: () => req<Health>(`/api/health`),
   groups: () => req<Group[]>(`/api/groups`),
   summary: (f: ActivityFilters) => req<Summary>(`/api/stats/summary${qs({ ...f })}`),
-  monthly: (f: ActivityFilters) => req<MonthPoint[]>(`/api/stats/monthly${qs({ ...f })}`),
+  series: (granularity: string, f: ActivityFilters) => req<SeriesPoint[]>(`/api/stats/series${qs({ granularity, ...f })}`),
   types: () => req<TypeCount[]>(`/api/types`),
   syncStatus: () => req<SyncStatus>(`/api/sync`),
   startSync: () => req<SyncStatus>(`/api/sync`, { method: "POST" }),

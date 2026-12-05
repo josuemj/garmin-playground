@@ -46,3 +46,39 @@ export const pctDelta = (cur: number, prev: number) => (prev > 0 ? ((cur - prev)
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 /** primer y último día del mes (m 1–12) */
 export const monthRange = (y: number, m: number) => ({ from: ymd(new Date(y, m - 1, 1)), to: ymd(new Date(y, m, 0)) });
+
+export type Granularity = "week" | "month" | "year";
+export const GRANULARITIES: [Granularity, string][] = [["week", "Semana"], ["month", "Mes"], ["year", "Año"]];
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+/** Periodo en curso y el anterior con los MISMOS días transcurridos (nunca contra el periodo completo). */
+export function currentVsPrevious(g: Granularity, today = new Date()) {
+  const y = today.getFullYear(), m = today.getMonth(), day = today.getDate();
+  if (g === "week") {
+    const mon = addDays(today, -((today.getDay() + 6) % 7));
+    return { cur: { from: ymd(mon), to: ymd(today) }, prev: { from: ymd(addDays(mon, -7)), to: ymd(addDays(today, -7)) },
+      curLabel: "Esta semana", prevLabel: "vs semana anterior" };
+  }
+  if (g === "month") {
+    const pm = new Date(y, m - 1, 1), len = new Date(pm.getFullYear(), pm.getMonth() + 1, 0).getDate();
+    return { cur: { from: ymd(new Date(y, m, 1)), to: ymd(today) },
+      prev: { from: ymd(pm), to: ymd(new Date(pm.getFullYear(), pm.getMonth(), Math.min(day, len))) },
+      curLabel: monthName(m + 1), prevLabel: `vs ${monthName(pm.getMonth() + 1)} (1–${Math.min(day, len)})` };
+  }
+  const len = new Date(y - 1, m + 1, 0).getDate();
+  return { cur: { from: `${y}-01-01`, to: ymd(today) }, prev: { from: `${y - 1}-01-01`, to: ymd(new Date(y - 1, m, Math.min(day, len))) },
+    curLabel: String(y), prevLabel: `vs ${y - 1} (al ${day} ${monthName(m + 1, false)})` };
+}
+/** Etiqueta corta del eje X para el inicio de un periodo ("2026-12-01") */
+export function periodLabel(g: Granularity, start: string): string {
+  const d = new Date(start + "T00:00");
+  if (g === "year") return String(d.getFullYear());
+  if (g === "month") return `${monthName(d.getMonth() + 1, false)} ${String(d.getFullYear()).slice(2)}`;
+  return `${d.getDate()} ${monthName(d.getMonth() + 1, false)}`;
+}
+/** Desde cuándo pedir las barras pequeñas de una tarjeta */
+export function sparkFrom(g: Granularity, today = new Date()): string {
+  if (g === "week") return ymd(addDays(today, -((today.getDay() + 6) % 7) - 7 * 9));
+  if (g === "month") return ymd(new Date(today.getFullYear(), today.getMonth() - 6, 1));
+  return `${today.getFullYear() - 3}-01-01`;
+}

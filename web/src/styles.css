@@ -294,3 +294,13 @@ tr.link { cursor: pointer; }
 .picker select, .select { background: #fff; border: 1px solid var(--line); color: var(--ink); padding: 8px 10px; border-radius: 12px; font: inherit; font-size: 13px; text-transform: capitalize; max-width: 100%; }
 .picker select:focus-visible { border-color: var(--c); }
 @media (max-width: 640px) { .cmp-head, .cmp-row { grid-template-columns: 1fr 1fr 1fr; } .cmp-d { display: none; } }
+
+/* ── Periodo ─────────────────────────────────────── */
+.tabs.lg .tab { padding: 8px 20px; font-size: 13px; }
+.tiles-head { display: flex; align-items: baseline; gap: 10px; margin: 20px 0 10px; font-size: 14px; }
+.tiles-head b { font-family: var(--font-display); font-size: 18px; letter-spacing: -0.02em; text-transform: capitalize; }
+.tile-d { font-family: var(--font-mono); font-size: 11px; margin-top: 6px; color: var(--muted); }
+.tile-d.up { color: #15803d; } .tile-d.down { color: #dc2626; }
+.tile.hl .tile-d { color: rgba(255, 255, 255, 0.85); }
+.weekp { align-items: center; gap: 6px; font-size: 12px; }
+.btn.sq { padding: 6px; border-radius: 10px; }

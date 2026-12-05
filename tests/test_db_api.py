@@ -189,3 +189,20 @@ def test_groups_summary_monthly_and_elevation_filter(env):
     assert m[2]["sessions"] == 2 and m[1]["sessions"] == 1 and m[3]["sessions"] == 0
     h = c.get("/api/health").json()
     assert h["first"] == "2026-02-01" and h["last"] == "2026-03-04"
+
+
+def test_series_by_week_month_year(env):
+    store, sessions = env
+    with sessions() as s:
+        sync_db(s, store)
+    c = TestClient(create_app(sessions, store))
+    # 2026-03-02 (lunes) y 2026-03-04 caen en la misma semana
+    w = c.get("/api/stats/series?granularity=week&date_from=2026-02-23&date_to=2026-03-08").json()
+    assert [x["start"] for x in w] == ["2026-02-23", "2026-03-02"]
+    assert w[1]["sessions"] == 2 and w[1]["km"] == 50.0
+    m = c.get("/api/stats/series?granularity=month&date_from=2026-01-01&date_to=2026-03-31").json()
+    assert [x["start"] for x in m] == ["2026-01-01", "2026-02-01", "2026-03-01"] and m[2]["sessions"] == 2
+    y = c.get("/api/stats/series?granularity=year&group=cycling").json()
+    assert y == [{"start": "2026-01-01", "km": 40.0, "elevation_m": 500, "seconds": 3000, "sessions": 1}]
+    assert len(c.get("/api/stats/series").json()) == 26  # semanal por defecto
+    assert c.get("/api/stats/series?granularity=day").status_code == 422
