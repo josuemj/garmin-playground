@@ -1,0 +1,23 @@
+name: latest-activity
+# Análisis rápido tras subir una actividad: manual o por polling cada 2h.
+on:
+  schedule:
+    - cron: "15 */2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  latest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e .
+      - env:
+          GARMIN_API_KEY: ${{ secrets.GARMIN_API_KEY }}
+        run: garmin latest
+      - run: |
+          git config user.name "garmin-bot"; git config user.email "bot@users.noreply.github.com"
+          git add data reports
+          git diff --staged --quiet || (git commit -m "chore: analisis ultima actividad" && git push)
