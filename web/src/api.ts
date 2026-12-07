@@ -44,6 +44,9 @@ export type CoachProfile = { max_hr: number | null; resting_hr: number | null; n
 export type PaceZone = { ok: boolean; reason?: string; pace?: string; expected_hr?: number; hr_range?: number[]; zone?: number; confidence?: string; note?: string | null; terrain: string };
 export type ZonePace = { ok: boolean; reason?: string; zone?: number; hr_range?: number[]; pace_range?: string[]; confidence?: string; note?: string | null };
 export type Prediction = { ok: boolean; seconds: number; range_s: number[]; equivalent_km: number; confidence: string; note: string; estimates: { method: string; seconds: number }[] };
+export type Conversation = { id: number; title: string; updated_at: string | null };
+export type ChatMessage = { id: number; role: "user" | "assistant"; text: string; tools: string[]; created_at: string | null };
+export type ChatEvent = { type: "text"; delta: string } | { type: "tool"; name: string; status: "start" | "done" | "error" } | { type: "error"; message: string } | { type: "done" };
 export type Health = { ok: boolean; activities: number; first: string | null; last: string | null };
 export type WeightPoint = { day: string; kg: number };
 export type TypeCount = { type_key: string; count: number };
@@ -94,6 +97,11 @@ export const api = {
   paceToZone: (paceSKm: number, terrain: string) => req<PaceZone>(`/api/coach/pace-to-zone${qs({ pace_s_km: paceSKm, terrain })}`),
   zoneToPace: (zone: number, terrain: string) => req<ZonePace>(`/api/coach/zone-to-pace${qs({ zone, terrain })}`),
   predict: (distanceKm: number, elevationM: number) => req<Prediction>(`/api/coach/predict${qs({ distance_km: distanceKm, elevation_m: elevationM })}`),
+  conversations: () => req<Conversation[]>(`/api/coach/conversations`),
+  createConversation: () => req<Conversation>(`/api/coach/conversations`, { method: "POST" }),
+  renameConversation: (id: number, title: string) => req<Conversation>(`/api/coach/conversations/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) }),
+  deleteConversation: async (id: number) => { const r = await fetch(`/api/coach/conversations/${id}`, { method: "DELETE" }); if (!r.ok) throw new Error(String(r.status)); },
+  chatMessages: (id: number) => req<{ running: boolean; messages: ChatMessage[] }>(`/api/coach/conversations/${id}/messages`),
   groups: () => req<Group[]>(`/api/groups`),
   summary: (f: ActivityFilters) => req<Summary>(`/api/stats/summary${qs({ ...f })}`),
   series: (granularity: string, f: ActivityFilters) => req<SeriesPoint[]>(`/api/stats/series${qs({ granularity, ...f })}`),
@@ -101,3 +109,24 @@ export const api = {
   syncStatus: () => req<SyncStatus>(`/api/sync`),
   startSync: () => req<SyncStatus>(`/api/sync`, { method: "POST" }),
 };
+
+/** Envía un mensaje y entrega los eventos SSE a medida que llegan. */
+export async function streamChat(id: number, message: string, onEvent: (e: ChatEvent) => void, signal?: AbortSignal): Promise<void> {
+  const r = await fetch(`/api/coach/conversations/${id}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }), signal });
+  if (!r.ok) {
+    const detail = await r.json().then((j) => j.detail).catch(() => null);
+    throw new Error(typeof detail === "string" ? detail : `Error ${r.status}`);
+  }
+  const reader = r.body!.getReader(), dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i: number;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+      if (chunk.startsWith("data: ")) onEvent(JSON.parse(chunk.slice(6)) as ChatEvent);
+    }
+  }
+}

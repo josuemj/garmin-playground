@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type Snapshot } from "../api";
+import CoachTabs from "../components/coach/CoachTabs";
 import PaceCalculator from "../components/coach/PaceCalculator";
 import RacePredictor from "../components/coach/RacePredictor";
 import PeriodChart from "../components/PeriodChart";
@@ -83,13 +84,14 @@ function EfficiencyCard({ s }: { s: Snapshot }) {
   );
 }
 
-export default function Coach() {
+export default function CoachCapacity() {
   const q = useQuery({ queryKey: ["snapshot"], queryFn: api.snapshot });
   const s = q.data;
   const preds = s?.predictions_flat ?? {};
 
   return (
     <>
+      <CoachTabs />
       <div className="page-head enter">
         <div><div className="eyebrow">Coach · tu capacidad</div><h1 className="h1">Cómo estás hoy</h1></div>
         {s && <span className="muted" style={{ fontSize: 13 }}>Último dato: {s.freshness.last_activity ? dateShort(s.freshness.last_activity) : "—"}{s.freshness.days_since_last && s.freshness.days_since_last > 3 ? ` · hace ${s.freshness.days_since_last} días, sincroniza` : ""}</span>}

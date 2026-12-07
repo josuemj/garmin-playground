@@ -7,7 +7,8 @@ import SyncButton from "./components/SyncButton";
 import ActivityDetail from "./pages/ActivityDetail";
 import Activities from "./pages/Activities";
 import Dashboard from "./pages/Dashboard";
-import Coach from "./pages/Coach";
+import CoachCapacity from "./pages/CoachCapacity";
+import CoachChat from "./pages/CoachChat";
 import Focus from "./pages/Focus";
 
 export default function App() {
@@ -50,7 +51,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/activities" element={<Activities />} />
-            <Route path="/coach" element={<Coach />} />
+            <Route path="/coach" element={<CoachChat />} />
+            <Route path="/coach/capacidad" element={<CoachCapacity />} />
             <Route path="/focus/:group" element={<Focus />} />
             <Route path="/activities/:id" element={<ActivityDetail />} />
             <Route path="*" element={<div className="empty">Página no encontrada</div>} />
