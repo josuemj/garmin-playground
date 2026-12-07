@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from .db import Conversation, Message
 from .llm import DEFAULT_MODEL, LLM
 from .tools import TOOLS, ToolCtx, execute, to_result_text
+from .uploads import upload_blocks
 
 MAX_ITERATIONS = 8  # llamadas al modelo por mensaje del usuario (tope contra bucles de herramientas)
 PROMPT = (Path(__file__).parent / "prompts" / "coach.md").read_text()
@@ -53,7 +54,8 @@ def _save(cdb: Session, conversation_id: int, role: str, content: list, **extra)
 
 
 def run_chat(llm: LLM, sessions: sessionmaker[Session], coach_sessions: sessionmaker[Session], conversation_id: int,
-             user_text: str, emit: Emit, today: date | None = None, effort: str = "medium") -> None:
+             user_text: str, emit: Emit, today: date | None = None, effort: str = "medium",
+             attachments: list[str] | None = None, uploads_dir: Path | None = None) -> None:
     """Procesa un mensaje del usuario hasta la respuesta final. Emite eventos para la UI y deja todo guardado."""
     today = today or date.today()
     with sessions() as db, coach_sessions() as cdb:
@@ -65,12 +67,13 @@ def run_chat(llm: LLM, sessions: sessionmaker[Session], coach_sessions: sessionm
         if history and history[-1]["role"] == "user" and isinstance(history[-1]["content"], list) and not history[-1]["content"]:
             history.pop()
         first = not history
-        _save(cdb, conversation_id, "user", [{"type": "text", "text": user_text}])
+        user_blocks = [{"type": "text", "text": user_text}] + (upload_blocks(cdb, uploads_dir, attachments) if attachments and uploads_dir else [])
+        _save(cdb, conversation_id, "user", user_blocks)
         if first or conv.title == "Nueva conversación":
             conv.title = (user_text.strip().replace("\n", " ")[:60] or "Nueva conversación")
             cdb.commit()
-        messages = history + [{"role": "user", "content": [{"type": "text", "text": user_text}]}]
-        ctx = ToolCtx(db=db, cdb=cdb, today=today)
+        messages = history + [{"role": "user", "content": user_blocks}]
+        ctx = ToolCtx(db=db, cdb=cdb, today=today, uploads_dir=uploads_dir)
         system = build_system(today)
 
         for _ in range(MAX_ITERATIONS):

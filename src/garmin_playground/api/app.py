@@ -55,6 +55,7 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
         cengine = make_coach_engine(f"sqlite:///{store.root / 'coach.db'}" if explicit_store else None)
         migrate_coach(cengine)
         coach_sessions = make_coach_sessions(cengine)
+    uploads_dir = (store.root / "coach_uploads") if explicit_store else config.COACH_UPLOADS_DIR
     job = SyncJob(sessions, store, client_factory)
     app = FastAPI(title="garmin-playground")
     app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -66,7 +67,7 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
 
     Db = Annotated[Session, Depends(get_session)]
 
-    app.include_router(build_router(sessions, coach_sessions, llm_factory))
+    app.include_router(build_router(sessions, coach_sessions, llm_factory, uploads_dir))
 
     @app.get("/api/health")
     def health(db: Db):

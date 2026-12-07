@@ -5,6 +5,7 @@ import json
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -13,7 +14,8 @@ from ..models import Activity, Weight
 from ..queries import UnknownGroup, apply_filters
 from ..stats import summarize
 from . import analytics, pace_zones
-from .db import AthleteProfile
+from .db import AthleteProfile, Upload
+from . import gpx as gpxlib
 from .predict import predict_race
 
 MAX_RESULT_CHARS = 14000
@@ -24,6 +26,7 @@ class ToolCtx:
     db: Session  # DB principal (Garmin)
     cdb: Session  # DB del coach
     today: date
+    uploads_dir: Path | None = None
 
 
 def _tool(name: str, description: str, properties: dict | None = None, required: list[str] | None = None) -> dict:
@@ -54,6 +57,13 @@ TOOLS: list[dict] = [
           {"zone": {"type": "integer", "minimum": 1, "maximum": 5}, "terrain": {"type": "string", "enum": ["flat", "uphill"]}}, ["zone"]),
     _tool("predict_race", "Estima el tiempo de una carrera (Riegel + desnivel, calibrado con sus trails largos). Es una estimación con rango, sin clima ni nutrición.",
           {"distance_km": {"type": "number"}, "elevation_m": {"type": "number", "description": "desnivel positivo total, 0 si es plano"}}, ["distance_km"]),
+    _tool("analyze_route", "Analiza un GPX adjunto (usa el id del marcador [adjunto gpx id=…]): distancia, desnivel, subidas y bajadas clave, reparto por pendiente, "
+          "puntos de ruta y una predicción de tiempo con el historial del atleta. Úsala siempre que el atleta adjunte un GPX.",
+          {"upload_id": {"type": "string", "description": "id de 12 caracteres del adjunto"}}, ["upload_id"]),
+    _tool("get_route_segment", "Zoom en un tramo de un GPX adjunto: perfil km/altitud/pendiente a la resolución pedida, desnivel del tramo, pendiente máxima y "
+          "avituallamientos dentro. Úsala para inspeccionar subidas, bajadas técnicas o cualquier parte de la carrera que quieras evaluar a fondo.",
+          {"upload_id": {"type": "string"}, "start_km": {"type": "number"}, "end_km": {"type": "number"},
+           "resolution_m": {"type": "integer", "description": "paso del perfil en metros (20-2000, por defecto 250)"}}, ["upload_id", "start_km", "end_km"]),
     _tool("get_profile", "Perfil guardado del atleta: FC máx./reposo y notas. Puede estar vacío."),
 ]
 TOOL_NAMES = {t["name"] for t in TOOLS}
@@ -125,9 +135,33 @@ def execute(name: str, args: dict, ctx: ToolCtx) -> dict:
             if res.get("ok"):
                 res["hms"] = _hms(res["seconds"]); res["range_hms"] = [_hms(x) for x in res["range_s"]]
             return res
+        if name == "analyze_route":
+            up = ctx.cdb.get(Upload, str(args["upload_id"]))
+            if up is None or up.kind != "gpx" or ctx.uploads_dir is None:
+                return {"error": "adjunto GPX no encontrado"}
+            route = gpxlib.analyze((ctx.uploads_dir / up.path).read_bytes(), up.name)
+            out: dict = {"route": route}
+            if route.get("has_elevation"):
+                rec = analytics.records(ctx.db)
+                pred = predict_race(analytics.best_efforts(ctx.db), route["distance_km"], route["elevation_gain_garmin_equiv_m"], rec["long_trails"])
+                if pred.get("ok"):
+                    pred["hms"] = _hms(pred["seconds"]); pred["range_hms"] = [_hms(x) for x in pred["range_s"]]
+                out["prediction"] = pred
+                lt = rec["long_trails"]
+                out["athlete_reference"] = {"longest_trail": rec["longest_trail"], "long_trails": lt,
+                                            "dplus_per_km_of_long_trails": [round(t["elevation_m"] / t["km"], 1) for t in lt if t["km"]],
+                                            "max_weekly_elevation": rec["max_weekly_elevation"]}
+            return out
+        if name == "get_route_segment":
+            up = ctx.cdb.get(Upload, str(args["upload_id"]))
+            if up is None or up.kind != "gpx" or ctx.uploads_dir is None:
+                return {"error": "adjunto GPX no encontrado"}
+            return gpxlib.segment((ctx.uploads_dir / up.path).read_bytes(), float(args["start_km"]), float(args["end_km"]), int(args.get("resolution_m") or 250))
         if name == "get_profile":
             p = ctx.cdb.get(AthleteProfile, 1)
             return {"max_hr": p.max_hr, "resting_hr": p.resting_hr, "notes": p.notes, "extra": p.extra or {}} if p else {"empty": True}
+    except gpxlib.GpxError as e:
+        return {"error": str(e)}
     except UnknownGroup:
         return {"error": "grupo desconocido (usa running, cycling u other)"}
     except (KeyError, ValueError, TypeError) as e:

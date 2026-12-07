@@ -1,19 +1,23 @@
 """Rutas del coach. Sin LLM todavía: capacidad, perfil y calculadoras determinísticas (las mismas que usará el agente)."""
 import json
 import queue
+import re
 import threading
 from datetime import date
 from typing import Annotated, Callable
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..coach import analytics, pace_zones
 from ..coach.agent import run_chat
-from ..coach.db import AthleteProfile, Conversation, Message
+from ..coach.db import AthleteProfile, Conversation, Message, Upload
+from ..coach.uploads import MARKER, UploadError, save_upload
 from ..coach.predict import predict_race
 
 
@@ -24,7 +28,8 @@ class ProfileIn(BaseModel):
 
 
 class ChatIn(BaseModel):
-    message: str = Field(min_length=1, max_length=8000)
+    message: str = Field(max_length=8000)
+    attachments: list[str] = Field(default_factory=list, max_length=6)
 
 
 class TitleIn(BaseModel):
@@ -37,7 +42,9 @@ def display_messages(rows: list[Message]) -> list[dict]:
     cur: dict | None = None
     for m in rows:
         blocks = m.content if isinstance(m.content, list) else []
-        text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
+        texts = [b.get("text", "") for b in blocks if b.get("type") == "text"]
+        attachments = [dict(zip(("kind", "id", "name"), mk.groups())) for t in texts if (mk := MARKER.match(t))]
+        text = "".join(t for t in texts if not MARKER.match(t))
         tools = [b["name"] for b in blocks if b.get("type") == "tool_use"]
         if m.role == "assistant":
             if cur is None:
@@ -45,9 +52,9 @@ def display_messages(rows: list[Message]) -> list[dict]:
                 out.append(cur)
             cur["text"] += text
             cur["tools"] += tools
-        elif text:  # mensaje real del usuario (los tool_result no se muestran)
+        elif text or attachments:  # mensaje real del usuario (los tool_result no se muestran)
             cur = None
-            out.append({"id": m.id, "role": "user", "text": text, "tools": [], "created_at": m.created_at.isoformat() if m.created_at else None})
+            out.append({"id": m.id, "role": "user", "text": text, "tools": [], "attachments": attachments, "created_at": m.created_at.isoformat() if m.created_at else None})
     return out
 
 
@@ -64,7 +71,7 @@ def profile_dict(p: AthleteProfile) -> dict:
     return {"max_hr": p.max_hr, "resting_hr": p.resting_hr, "notes": p.notes, "extra": p.extra or {}}
 
 
-def build_router(sessions: sessionmaker[Session], coach_sessions: sessionmaker[Session], llm_factory: Callable) -> APIRouter:
+def build_router(sessions: sessionmaker[Session], coach_sessions: sessionmaker[Session], llm_factory: Callable, uploads_dir: Path) -> APIRouter:
     r = APIRouter(prefix="/api/coach")
     running: set[int] = set()  # conversaciones con una respuesta en curso
     lock = threading.Lock()
@@ -157,9 +164,30 @@ def build_router(sessions: sessionmaker[Session], coach_sessions: sessionmaker[S
         get_conv(cdb, cid)
         return {"running": cid in running, "messages": display_messages(cdb.scalars(select(Message).where(Message.conversation_id == cid).order_by(Message.id)).all())}
 
+    # ── adjuntos (GPX, imágenes): cuerpo binario crudo, nombre en ?name= ─────────
+    @r.post("/uploads", status_code=201)
+    async def upload(request: Request, cdb: Cdb, name: Annotated[str, Query(min_length=1, max_length=120)]):
+        if int(request.headers.get("content-length") or 0) > 16 * 1024 * 1024:
+            raise HTTPException(413, "archivo demasiado grande (máx. 15 MB)")
+        data = await request.body()
+        try:
+            return save_upload(cdb, uploads_dir, name, data)
+        except UploadError as e:
+            raise HTTPException(e.status, str(e)) from e
+
+    @r.get("/uploads/{uid}/file")
+    def upload_file(uid: str, cdb: Cdb):
+        if not re.fullmatch(r"[0-9a-f]{12}", uid) or (u := cdb.get(Upload, uid)) is None:
+            raise HTTPException(404, "Adjunto no encontrado")
+        return FileResponse(uploads_dir / u.path, media_type=u.mime, filename=u.name if u.kind == "gpx" else None)
+
     @r.post("/conversations/{cid}/chat")
     def chat(cid: int, body: ChatIn, cdb: Cdb):
         get_conv(cdb, cid)
+        if not body.message.strip() and not body.attachments:
+            raise HTTPException(422, "Escribe un mensaje o adjunta un archivo")
+        if any(cdb.get(Upload, a) is None for a in body.attachments):
+            raise HTTPException(422, "adjunto desconocido")
         try:
             llm = llm_factory()
         except Exception as e:  # sin credenciales: aviso claro, no una caída
@@ -172,7 +200,7 @@ def build_router(sessions: sessionmaker[Session], coach_sessions: sessionmaker[S
 
         def worker():
             try:
-                run_chat(llm, sessions, coach_sessions, cid, body.message, q.put)
+                run_chat(llm, sessions, coach_sessions, cid, body.message.strip() or "(adjunto sin comentario)", q.put, attachments=body.attachments, uploads_dir=uploads_dir)
             except Exception as e:  # noqa: BLE001 — se informa por el stream, sin secretos
                 q.put({"type": "error", "message": f"{type(e).__name__}: {str(e)[:200]}"})
             finally:

@@ -37,6 +37,20 @@ class Conversation(CoachBase):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
 
 
+class Upload(CoachBase):
+    """Archivo adjunto al chat (GPX o imagen). El archivo vive en disco; aquí solo el registro."""
+    __tablename__ = "uploads"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String)
+    kind: Mapped[str] = mapped_column(String)  # gpx | image
+    mime: Mapped[str] = mapped_column(String)
+    size: Mapped[int] = mapped_column(Integer)
+    path: Mapped[str] = mapped_column(String)
+    meta: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+
+
 class Message(CoachBase):
     """Un turno tal como lo ve la API de Claude: `content` guarda los bloques SIN editar (texto, tool_use, tool_result,
     thinking). Reenviarlos intactos es lo que mantiene válido el historial (append-only)."""
