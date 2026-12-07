@@ -24,7 +24,7 @@ export const typeMeta = (k: string) => TYPE_META[k] ?? FALLBACK;
 export function TypeIcon({ type, size = 36 }: { type: string; size?: number }) {
   const { Icon, color } = typeMeta(type);
   return (
-    <span className="type-icon" style={{ width: size, height: size, color, background: `color-mix(in srgb, ${color} 14%, white)` }} aria-hidden>
+    <span className="type-icon" style={{ width: size, height: size, color, background: `color-mix(in srgb, ${color} var(--icon-mix), var(--card))` }} aria-hidden>
       <Icon size={Math.round(size * 0.52)} strokeWidth={2.1} />
     </span>
   );

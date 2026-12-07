@@ -3,7 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#1f2228" />
+    <meta name="theme-color" content="#090e1d" />
+    <script>
+      // Tema antes del primer pintado (evita el destello): oscuro por defecto
+      try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark"; }
+      catch (e) { document.documentElement.dataset.theme = "dark"; }
+    </script>
+    <style>html { background: #090e1d } html[data-theme="light"] { background: #e7edf8 }</style>
     <title>Garmin Playground</title>
   </head>
   <body>

@@ -1,5 +1,7 @@
+import { Moon, Sun } from "lucide-react";
 import { useEffect } from "react";
 import { NavLink, Route, Routes, useNavigate } from "react-router-dom";
+import { useTheme } from "./theme";
 import ApiBanner from "./components/ApiBanner";
 import SyncButton from "./components/SyncButton";
 import ActivityDetail from "./pages/ActivityDetail";
@@ -9,6 +11,7 @@ import Focus from "./pages/Focus";
 
 export default function App() {
   const nav = useNavigate();
+  const { theme, toggle } = useTheme();
   // "/" abre la búsqueda desde cualquier pantalla
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -33,6 +36,9 @@ export default function App() {
           <NavLink to="/" end className="nav-link">Dashboard</NavLink>
           <NavLink to="/activities" className="nav-link">Actividades</NavLink>
           <NavLink to="/activities#buscar" className="nav-link nav-search" aria-label="Buscar actividades"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><kbd>/</kbd></NavLink>
+          <button className="icon-btn" onClick={toggle} aria-label={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"} title={theme === "dark" ? "Tema claro" : "Tema oscuro"}>
+            {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
           <SyncButton />
         </div>
       </header>

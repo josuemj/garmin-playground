@@ -2,7 +2,7 @@ import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Samples } from "../api";
-import { C } from "../theme";
+import { useTheme } from "../theme";
 import { duration, speedLabel } from "../format";
 import {
   bearing, buildRoute, gradientExpr, idxAtDist, lerpAt, mix, PAL_ELE, PAL_HR, PAL_SPD, ptIndexForSample, range,
@@ -19,7 +19,7 @@ type Color = "ele" | "hr" | "spd";
 const PLAY_SECONDS = 90; // el recorrido completo dura esto a 1×
 const DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 
-const STYLE: maplibregl.StyleSpecification = {
+const makeStyle = (bg: string): maplibregl.StyleSpecification => ({
   version: 8,
   sources: {
     sat: { type: "raster", tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize: 256, maxzoom: 18, attribution: "Imágenes © Esri, Maxar, Earthstar Geographics" },
@@ -29,14 +29,14 @@ const STYLE: maplibregl.StyleSpecification = {
     hs: { type: "raster-dem", tiles: [DEM], encoding: "terrarium", tileSize: 256, maxzoom: 14 },
   },
   layers: [
-    { id: "bg", type: "background", paint: { "background-color": C.blue100 } },
+    { id: "bg", type: "background", paint: { "background-color": bg } },
     { id: "sat", type: "raster", source: "sat", paint: { "raster-saturation": -0.1, "raster-contrast": 0.08 } },
     { id: "topo", type: "raster", source: "topo", layout: { visibility: "none" } },
     { id: "dark", type: "raster", source: "dark", layout: { visibility: "none" }, paint: { "raster-saturation": -1, "raster-brightness-max": 0.45, "raster-contrast": 0.25 } },
     { id: "hs", type: "hillshade", source: "hs", paint: { "hillshade-exaggeration": 0.35, "hillshade-shadow-color": "#000" } },
   ],
   sky: { "sky-color": "#7fa9d6", "horizon-color": "#d9e6f2", "fog-color": "#c9d6e2", "sky-horizon-blend": 0.6, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.4 },
-};
+});
 
 const pin = (title: string, sub?: string) => {
   const el = document.createElement("div");
@@ -51,6 +51,7 @@ const playZoom = (D: number) => (D > 40000 ? 13.4 : D > 15000 ? 14 : D > 5000 ? 
 type Props = { samples: Samples; typeKey: string; startTime: string; hover: number | null };
 
 export default function RouteExplorer({ samples, typeKey, startTime, hover }: Props) {
+  const { C, theme } = useTheme();
   const pts = useMemo(() => buildRoute(samples), [samples]);
   const D = pts.length ? pts[pts.length - 1].d : 0;
   const hasAlt = pts.some((p) => p.alt != null), hasHr = pts.some((p) => p.hr != null), hasSpd = pts.some((p) => p.spd != null);
@@ -112,7 +113,7 @@ export default function RouteExplorer({ samples, typeKey, startTime, hover }: Pr
     x.strokeStyle = C.ink; x.lineWidth = 1.4; x.stroke();
     const p = pts[cur.current], cx = px(pos.current);
     x.strokeStyle = C.blue; x.lineWidth = 2; x.beginPath(); x.moveTo(cx, T); x.lineTo(cx, T + ih); x.stroke();
-    if (yv[cur.current] != null) { x.fillStyle = C.blue; x.strokeStyle = "#fff"; x.lineWidth = 2; x.beginPath(); x.arc(cx, py(yv[cur.current]!), 5, 0, 7); x.fill(); x.stroke(); }
+    if (yv[cur.current] != null) { x.fillStyle = C.blue; x.strokeStyle = C.card; x.lineWidth = 2; x.beginPath(); x.arc(cx, py(yv[cur.current]!), 5, 0, 7); x.fill(); x.stroke(); }
     void p;
   }
 
@@ -150,7 +151,7 @@ export default function RouteExplorer({ samples, typeKey, startTime, hover }: Pr
   useEffect(() => {
     if (!box.current || pts.length < 2) return;
     const m = new maplibregl.Map({
-      container: box.current, style: STYLE, center: [pts[0].lon, pts[0].lat], zoom: 12, pitch: 60, bearing: -25, maxPitch: 85,
+      container: box.current, style: makeStyle(C.mapBg), center: [pts[0].lon, pts[0].lat], zoom: 12, pitch: 60, bearing: -25, maxPitch: 85,
       attributionControl: { compact: true }, cancelPendingTileRequestsWhileZooming: true,
     });
     map.current = m;
@@ -203,6 +204,14 @@ export default function RouteExplorer({ samples, typeKey, startTime, hover }: Pr
     drawProfile();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [color, ready, series]);
+
+  // cambio de tema: fondo del mapa y colores del perfil
+  useEffect(() => {
+    const m = map.current;
+    if (m && ready && m.getLayer("bg")) m.setPaintProperty("bg", "background-color", C.mapBg);
+    drawProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme, ready]);
 
   useEffect(() => { if (ready) render(0); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [ready]);
 

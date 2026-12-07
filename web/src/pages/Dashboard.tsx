@@ -8,12 +8,14 @@ import GranularityTabs from "../components/Granularity";
 import PeriodChart from "../components/PeriodChart";
 import WeightChart from "../components/WeightChart";
 import { GROUP_META } from "../typeMeta";
+import { useTheme } from "../theme";
 import { useGranularity } from "../useGranularity";
 
 const sign = (d: number, digits = 0) => `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(digits)}`;
 const SUB = { week: "Semana en curso", month: "Mes en curso", year: "Año en curso" };
 
 export default function Dashboard() {
+  const { C } = useTheme();
   const [g, setG] = useGranularity();
   const [gk, setGk] = useState<string>("");
   const groups = useQuery({ queryKey: ["groups"], queryFn: api.groups });
@@ -23,7 +25,7 @@ export default function Dashboard() {
 
   const lastKg = weight.data?.[weight.data.length - 1];
   const firstKg = weight.data?.[0];
-  const gcolor = (gk && GROUP_META[gk]?.color) || "#2457ff";
+  const gcolor = (gk && GROUP_META[gk]?.color) || C.blue;
 
   return (
     <>

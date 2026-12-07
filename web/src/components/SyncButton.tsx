@@ -15,10 +15,13 @@ export default function SyncButton() {
   });
   const running = data?.state === "running" || starting;
   const prev = useRef(data?.state);
+  const [justDone, setJustDone] = useState(false);
 
   useEffect(() => {
     if (prev.current === "running" && data?.state === "done") {
       qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "sync" });
+      setJustDone(true);
+      setTimeout(() => setJustDone(false), 8000);
     }
     prev.current = data?.state;
   }, [data?.state, qc]);
@@ -39,7 +42,7 @@ export default function SyncButton() {
   const msg = err ?? (data?.state === "error" ? data.error : data?.message) ?? "";
   return (
     <div className="sync">
-      {msg && (data?.state !== "idle" || err) && <span className="sync-msg" title={msg} role="status">{msg}</span>}
+      {msg && (data?.state === "running" || data?.state === "error" || justDone || err) && <span className="sync-msg" title={msg} role="status">{msg}</span>}
       <button className="btn primary" onClick={start} disabled={running}>
         {running && <span className="spin" aria-hidden />}
         {running ? "Sincronizando" : "Sincronizar"}

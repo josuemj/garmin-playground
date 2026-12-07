@@ -3,7 +3,7 @@ import type { Samples } from "../api";
 import { usesPace } from "../format";
 import { buildSeries, type Point } from "./series";
 import { PAL_ZONES } from "./route";
-import { axis, axisLine, gridStroke, tipStyle } from "./Tooltip";
+import { useChartTheme } from "./Tooltip";
 
 const mmss = (v: number) => `${Math.floor(v)}:${String(Math.round((v % 1) * 60)).padStart(2, "0")}`.replace(/:60$/, ":00");
 
@@ -11,6 +11,7 @@ type Def = { key: keyof Point; title: string; unit: string; fmt: (v: number) => 
 
 // Todas las gráficas comparten syncId y el mismo margen/ancho de eje: el cursor cae en la misma x.
 export default function SyncedCharts({ samples, typeKey, onHover }: { samples: Samples; typeKey: string; onHover: (i: number | null) => void }) {
+  const { axis, axisLine, gridStroke, tipStyle } = useChartTheme();
   const { points, xUnit } = buildSeries(samples);
   const has = (k: keyof Point) => points.some((p) => p[k] != null);
   const pace = usesPace(typeKey);

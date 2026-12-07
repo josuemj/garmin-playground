@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { SeriesPoint } from "../api";
 import { hours, periodLabel, type Granularity } from "../format";
-import { axis, axisLine, gridStroke, tipStyle } from "./Tooltip";
+import { useChartTheme } from "./Tooltip";
 
 const METRICS = {
   km: { label: "Km", get: (m: SeriesPoint) => m.km, fmt: (v: number) => `${v.toFixed(1)} km` },
@@ -16,6 +16,7 @@ const TITLE = { week: "Por semana", month: "Por mes", year: "Por año" };
 export default function PeriodChart({ data, g, color, initial = "km", extra }: {
   data: SeriesPoint[]; g: Granularity; color: string; initial?: MetricKey; extra?: React.ReactNode;
 }) {
+  const { axis, axisLine, gridStroke, tipStyle } = useChartTheme();
   const [k, setK] = useState<MetricKey>(initial);
   const m = METRICS[k];
   const rows = data.map((d) => ({ label: periodLabel(g, d.start), v: m.get(d), sessions: d.sessions }));
@@ -39,9 +40,9 @@ export default function PeriodChart({ data, g, color, initial = "km", extra }: {
             <CartesianGrid stroke={gridStroke} vertical={false} />
             <XAxis dataKey="label" {...axis} axisLine={axisLine} interval="preserveStartEnd" minTickGap={g === "week" ? 22 : 18} />
             <YAxis {...axis} axisLine={false} width={48} allowDecimals={false} />
-            <Tooltip {...tipStyle} cursor={{ fill: `color-mix(in srgb, ${color} 10%, white)` }} formatter={(v, _n, p) => [`${m.fmt(Number(v))} · ${p.payload.sessions} ses.`, m.label]} />
+            <Tooltip {...tipStyle} cursor={{ fill: `${color}26` }} formatter={(v, _n, p) => [`${m.fmt(Number(v))} · ${p.payload.sessions} ses.`, m.label]} />
             <Bar dataKey="v" radius={[5, 5, 0, 0]} animationDuration={400} animationEasing="ease-out">
-              {rows.map((_, i) => <Cell key={i} fill={color} fillOpacity={i === hi ? 1 : 0.45} />)}
+              {rows.map((_, i) => <Cell key={i} fill={color} fillOpacity={i === hi ? 1 : 0.5} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
