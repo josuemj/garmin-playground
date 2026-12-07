@@ -7,6 +7,7 @@ import SyncButton from "./components/SyncButton";
 import ActivityDetail from "./pages/ActivityDetail";
 import Activities from "./pages/Activities";
 import Dashboard from "./pages/Dashboard";
+import Coach from "./pages/Coach";
 import Focus from "./pages/Focus";
 
 export default function App() {
@@ -35,6 +36,7 @@ export default function App() {
           </NavLink>
           <NavLink to="/" end className="nav-link">Dashboard</NavLink>
           <NavLink to="/activities" className="nav-link">Actividades</NavLink>
+          <NavLink to="/coach" className="nav-link">Coach</NavLink>
           <NavLink to="/activities#buscar" className="nav-link nav-search" aria-label="Buscar actividades"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg><kbd>/</kbd></NavLink>
           <button className="icon-btn" onClick={toggle} aria-label={theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"} title={theme === "dark" ? "Tema claro" : "Tema oscuro"}>
             {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
@@ -48,6 +50,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/activities" element={<Activities />} />
+            <Route path="/coach" element={<Coach />} />
             <Route path="/focus/:group" element={<Focus />} />
             <Route path="/activities/:id" element={<ActivityDetail />} />
             <Route path="*" element={<div className="empty">Página no encontrada</div>} />

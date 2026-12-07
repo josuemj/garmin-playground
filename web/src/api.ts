@@ -23,6 +23,27 @@ export type Summary = {
   longest_km: number; by_type: { type_key: string; sessions: number; km: number; seconds: number }[];
 };
 export type SeriesPoint = { start: string; km: number; elevation_m: number; seconds: number; sessions: number };
+export type Effort = { seconds: number; date: string; activity_id: number; pace_s_km: number; pace: string };
+export type Snapshot = {
+  freshness: { today: string; last_activity: string | null; days_since_last: number | null; activities: number };
+  volume: { weeks: SeriesPoint[]; avg_km_4w: number; avg_km_12w: number; avg_km_26w: number; avg_elev_4w: number; peak_week_km_26w: number;
+    ramp_pct_4w_vs_prev4: number | null; current_week_so_far: { km: number; elevation_m: number; sessions: number } | null };
+  consistency: { sessions_per_week_8w: number; empty_weeks_12w: number; longest_gap_days_12w: number };
+  records: { longest_run: RecordAct | null; longest_trail: RecordAct | null; max_weekly_elevation: { week: string; elevation_m: number; km: number } | null };
+  best_efforts: Record<string, Effort>;
+  hr: { max_hr_observed: number | null; max_hr_p95: number | null; max_hr_used: number; max_hr_source: string;
+    zones: { zone: number; min_bpm: number; max_bpm: number }[]; zone_time_pct_12w: number[]; easy_pct: number; moderate_pct: number; hard_pct: number };
+  efficiency: { band_bpm: number[]; months: { month: string; pace_s_km: number; pace: string; samples: number }[]; trend_s_km_last3_vs_first3: number | null };
+  gym: { sessions_per_week_12w: number; sessions_12w: number; last_session: string | null; sets_12w: number; sets_with_weight_pct: number;
+    top_exercises_12w: { exercise: string; sets: number; reps: number; max_weight_kg: number | null }[] };
+  weight: { latest_kg: number | null; latest_date?: string; change_30d?: number | null; change_90d?: number | null };
+  predictions_flat: Record<string, { seconds: number; range_s: number[] }>;
+};
+export type RecordAct = { id: number; date: string; km: number; elevation_m: number; hours: number };
+export type CoachProfile = { max_hr: number | null; resting_hr: number | null; notes: string | null; extra: Record<string, unknown> };
+export type PaceZone = { ok: boolean; reason?: string; pace?: string; expected_hr?: number; hr_range?: number[]; zone?: number; confidence?: string; note?: string | null; terrain: string };
+export type ZonePace = { ok: boolean; reason?: string; zone?: number; hr_range?: number[]; pace_range?: string[]; confidence?: string; note?: string | null };
+export type Prediction = { ok: boolean; seconds: number; range_s: number[]; equivalent_km: number; confidence: string; note: string; estimates: { method: string; seconds: number }[] };
 export type Health = { ok: boolean; activities: number; first: string | null; last: string | null };
 export type WeightPoint = { day: string; kg: number };
 export type TypeCount = { type_key: string; count: number };
@@ -67,6 +88,12 @@ export const api = {
   weekly: (weeks: number, group?: string) => req<Week[]>(`/api/stats/weekly${qs({ weeks, group })}`),
   weight: () => req<WeightPoint[]>(`/api/weight`),
   health: () => req<Health>(`/api/health`),
+  snapshot: () => req<Snapshot>(`/api/coach/snapshot`),
+  profile: () => req<CoachProfile>(`/api/coach/profile`),
+  saveProfile: (p: Partial<CoachProfile>) => req<CoachProfile>(`/api/coach/profile`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) }),
+  paceToZone: (paceSKm: number, terrain: string) => req<PaceZone>(`/api/coach/pace-to-zone${qs({ pace_s_km: paceSKm, terrain })}`),
+  zoneToPace: (zone: number, terrain: string) => req<ZonePace>(`/api/coach/zone-to-pace${qs({ zone, terrain })}`),
+  predict: (distanceKm: number, elevationM: number) => req<Prediction>(`/api/coach/predict${qs({ distance_km: distanceKm, elevation_m: elevationM })}`),
   groups: () => req<Group[]>(`/api/groups`),
   summary: (f: ActivityFilters) => req<Summary>(`/api/stats/summary${qs({ ...f })}`),
   series: (granularity: string, f: ActivityFilters) => req<SeriesPoint[]>(`/api/stats/series${qs({ granularity, ...f })}`),

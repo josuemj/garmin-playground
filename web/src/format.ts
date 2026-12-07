@@ -82,3 +82,15 @@ export function sparkFrom(g: Granularity, today = new Date()): string {
   if (g === "month") return ymd(new Date(today.getFullYear(), today.getMonth() - 6, 1));
   return `${today.getFullYear() - 3}-01-01`;
 }
+
+/** segundos por km → "5:30" */
+export const paceSec = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+/** "5:30" o "5.5" → segundos por km; null si no es válido */
+export function parsePace(t: string): number | null {
+  const m = t.trim().match(/^(\d{1,2})(?:[:'](\d{1,2}))?$/);
+  if (!m) return null;
+  const s = Number(m[1]) * 60 + Number(m[2] ?? 0);
+  return s >= 150 && s <= 1500 ? s : null;
+}
+/** segundos → "1:58:42" o "47:10" */
+export const hms = (s: number) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = Math.round(s % 60); return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`; };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentVsPrevious, duration, kmh, monthRange, pace, pctDelta, periodLabel, speedLabel } from "./format";
+import { hms, parsePace, paceSec, currentVsPrevious, duration, kmh, monthRange, pace, pctDelta, periodLabel, speedLabel } from "./format";
 
 describe("format", () => {
   it("pace m/s → min/km", () => {
@@ -31,5 +31,14 @@ describe("format", () => {
   it("etiquetas de periodo", () => {
     expect(periodLabel("year", "2026-01-01")).toBe("2026");
     expect(periodLabel("month", "2026-12-01")).toMatch(/26$/);
+  });
+  it("ritmos y tiempos", () => {
+    expect(parsePace("5:30")).toBe(330);
+    expect(parsePace("6")).toBe(360);
+    expect(parsePace("abc")).toBeNull();
+    expect(parsePace("0:30")).toBeNull();
+    expect(paceSec(330)).toBe("5:30");
+    expect(hms(7122)).toBe("1:58:42");
+    expect(hms(1476)).toBe("24:36");
   });
 });
