@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, SendHorizontal, Trash2 } from "lucide-react";
+import { Image as ImageIcon, Paperclip, Plus, Route, SendHorizontal, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSearchParams } from "react-router-dom";
-import { api, streamChat, type ChatMessage } from "../api";
+import { api, streamChat, uploadFile, type Attachment, type ChatMessage, type MsgAttachment } from "../api";
 import CoachTabs from "../components/coach/CoachTabs";
 
 const TOOL_LABEL: Record<string, string> = {
@@ -19,18 +19,30 @@ const STARTERS = [
   "Quiero correr a 5:30, ¿en qué zona voy?",
 ];
 
-type Pending = { user: string; text: string; tools: { name: string; status: string }[]; error?: string };
+type Pending = { user: string; files: MsgAttachment[]; text: string; tools: { name: string; status: string }[]; error?: string };
 
 function ToolPills({ names }: { names: string[] }) {
   if (!names.length) return null;
   return <div className="tool-pills">{names.map((n, i) => <span key={i} className="tool-pill">{TOOL_LABEL[n] ?? n}</span>)}</div>;
 }
 
+function Files({ files }: { files?: MsgAttachment[] }) {
+  if (!files?.length) return null;
+  return (
+    <div className="files">
+      {files.map((f) => f.kind === "imagen"
+        ? <a key={f.id} href={`/api/coach/uploads/${f.id}/file`} target="_blank" rel="noreferrer" className="file-thumb" title={f.name}><img src={`/api/coach/uploads/${f.id}/file`} alt={f.name} /></a>
+        : <a key={f.id} href={`/api/coach/uploads/${f.id}/file`} className="file-chip" download><Route size={14} />{f.name}</a>)}
+    </div>
+  );
+}
+
 function Bubble({ m }: { m: ChatMessage }) {
   return (
     <div className={`msg ${m.role}`}>
       {m.role === "assistant" && <ToolPills names={[...new Set(m.tools)]} />}
-      <div className="bubble">{m.role === "assistant" ? <div className="md"><Markdown remarkPlugins={[remarkGfm]}>{m.text}</Markdown></div> : m.text}</div>
+      {m.role === "user" && <Files files={m.attachments} />}
+      {(m.role === "assistant" || m.text) && <div className="bubble">{m.role === "assistant" ? <div className="md"><Markdown remarkPlugins={[remarkGfm]}>{m.text}</Markdown></div> : m.text}</div>}
     </div>
   );
 }
@@ -44,6 +56,11 @@ export default function CoachChat() {
   const [pending, setPending] = useState<Pending | null>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [drag, setDrag] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -66,13 +83,25 @@ export default function CoachChat() {
     box.current?.focus();
   }
 
+  async function attach(list: FileList | File[]) {
+    setFileError(null);
+    for (const f of Array.from(list)) {
+      setUploading((n) => n + 1);
+      try { const a = await uploadFile(f); setFiles((cur) => [...cur, a]); }
+      catch (e) { setFileError(`${f.name || "archivo"}: ${e instanceof Error ? e.message : "no se pudo subir"}`); }
+      finally { setUploading((n) => n - 1); }
+    }
+  }
+
   async function send(msg: string) {
     msg = msg.trim();
-    if (!msg || running) return;
+    if ((!msg && !files.length) || running || uploading) return;
+    const sent = files;
     let id = cid;
     if (id == null) { const c = await api.createConversation(); id = c.id; setSp({ c: String(id) }, { replace: true }); }
     setText("");
-    setPending({ user: msg, text: "", tools: [] });
+    setFiles([]);
+    setPending({ user: msg, files: sent.map((a) => ({ kind: a.kind === "gpx" ? "gpx" : "imagen", id: a.id, name: a.name })), text: "", tools: [] });
     try {
       await streamChat(id, msg, (e) => {
         setPending((p) => {
@@ -85,7 +114,7 @@ export default function CoachChat() {
           if (e.type === "error") return { ...p, error: e.message };
           return p;
         });
-      });
+      }, sent.map((a) => a.id));
     } catch (err) {
       setPending((p) => (p ? { ...p, error: err instanceof Error ? err.message : "Error de conexión" } : p));
       await new Promise((r) => setTimeout(r, 0));
@@ -132,7 +161,11 @@ export default function CoachChat() {
           </div>
         </aside>
 
-        <section className="chat-main card">
+        <section className={`chat-main card${drag ? " dragging" : ""}`}
+          onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
+          onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) attach(e.dataTransfer.files); }}>
+          {drag && <div className="drop-hint">Suelta tu GPX o imagen aquí</div>}
           <div className="chat-scroll">
             {empty && (
               <div className="chat-empty">
@@ -146,7 +179,7 @@ export default function CoachChat() {
             {history.map((m) => <Bubble key={m.id} m={m} />)}
             {pending && (
               <>
-                <div className="msg user"><div className="bubble">{pending.user}</div></div>
+                <div className="msg user"><Files files={pending.files} />{pending.user && <div className="bubble">{pending.user}</div>}</div>
                 <div className="msg assistant">
                   <ToolPills names={pending.tools.map((t) => t.name)} />
                   {pending.text ? <div className="bubble"><div className="md"><Markdown remarkPlugins={[remarkGfm]}>{pending.text}</Markdown></div></div>
@@ -157,10 +190,24 @@ export default function CoachChat() {
             )}
             <div ref={bottom} />
           </div>
+          {(files.length > 0 || uploading > 0 || fileError) && (
+            <div className="attached">
+              {files.map((f) => (
+                <span key={f.id} className="file-chip">{f.kind === "gpx" ? <Route size={14} /> : <ImageIcon size={14} />}{f.name}
+                  {f.kind === "gpx" && f.meta.distance_km ? <small>{String(f.meta.distance_km)} km</small> : null}
+                  <button type="button" onClick={() => setFiles((cur) => cur.filter((x) => x.id !== f.id))} aria-label={`Quitar ${f.name}`}><X size={13} /></button></span>
+              ))}
+              {uploading > 0 && <span className="file-chip busy"><span className="spin" aria-hidden /> subiendo…</span>}
+              {fileError && <span className="file-err">{fileError}</span>}
+            </div>
+          )}
           <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+            <input ref={picker} type="file" accept=".gpx,image/*" multiple hidden onChange={(e) => { if (e.target.files) attach(e.target.files); e.target.value = ""; }} />
+            <button type="button" className="icon-btn attach" onClick={() => picker.current?.click()} aria-label="Adjuntar GPX o imagen" title="Adjuntar GPX o imagen"><Paperclip size={18} /></button>
             <textarea ref={box} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Escríbele a tu entrenador…" aria-label="Mensaje"
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
-            <button className="btn primary send" type="submit" disabled={running || !text.trim()} aria-label="Enviar"><SendHorizontal size={17} /></button>
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
+              onPaste={(e) => { const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/")); if (imgs.length) { e.preventDefault(); attach(imgs); } }} />
+            <button className="btn primary send" type="submit" disabled={running || uploading > 0 || (!text.trim() && !files.length)} aria-label="Enviar"><SendHorizontal size={17} /></button>
           </form>
         </section>
       </div>

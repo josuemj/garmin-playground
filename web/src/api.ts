@@ -45,7 +45,9 @@ export type PaceZone = { ok: boolean; reason?: string; pace?: string; expected_h
 export type ZonePace = { ok: boolean; reason?: string; zone?: number; hr_range?: number[]; pace_range?: string[]; confidence?: string; note?: string | null };
 export type Prediction = { ok: boolean; seconds: number; range_s: number[]; equivalent_km: number; confidence: string; note: string; estimates: { method: string; seconds: number }[] };
 export type Conversation = { id: number; title: string; updated_at: string | null };
-export type ChatMessage = { id: number; role: "user" | "assistant"; text: string; tools: string[]; created_at: string | null };
+export type MsgAttachment = { kind: "gpx" | "imagen"; id: string; name: string };
+export type ChatMessage = { id: number; role: "user" | "assistant"; text: string; tools: string[]; attachments?: MsgAttachment[]; created_at: string | null };
+export type Attachment = { id: string; name: string; kind: "gpx" | "image"; size: number; meta: Record<string, number | boolean | null> };
 export type ChatEvent = { type: "text"; delta: string } | { type: "tool"; name: string; status: "start" | "done" | "error" } | { type: "error"; message: string } | { type: "done" };
 export type Health = { ok: boolean; activities: number; first: string | null; last: string | null };
 export type WeightPoint = { day: string; kg: number };
@@ -111,8 +113,17 @@ export const api = {
 };
 
 /** Envía un mensaje y entrega los eventos SSE a medida que llegan. */
-export async function streamChat(id: number, message: string, onEvent: (e: ChatEvent) => void, signal?: AbortSignal): Promise<void> {
-  const r = await fetch(`/api/coach/conversations/${id}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message }), signal });
+export async function uploadFile(file: File): Promise<Attachment> {
+  const r = await fetch(`/api/coach/uploads?name=${encodeURIComponent(file.name || "pegado.png")}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+  if (!r.ok) {
+    const detail = await r.json().then((j) => j.detail).catch(() => null);
+    throw new Error(typeof detail === "string" ? detail : `Error ${r.status}`);
+  }
+  return r.json();
+}
+
+export async function streamChat(id: number, message: string, onEvent: (e: ChatEvent) => void, attachments: string[] = [], signal?: AbortSignal): Promise<void> {
+  const r = await fetch(`/api/coach/conversations/${id}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, attachments }), signal });
   if (!r.ok) {
     const detail = await r.json().then((j) => j.detail).catch(() => null);
     throw new Error(typeof detail === "string" ? detail : `Error ${r.status}`);

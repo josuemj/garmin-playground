@@ -420,3 +420,18 @@ tr.link { cursor: pointer; }
 .md th, .md td { padding: 7px 12px; white-space: nowrap; } .md th { background: var(--blue-50); }
 .md hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 @media (prefers-reduced-motion: reduce) { .typing i, .tool-pill { animation: none; } }
+
+/* ── Adjuntos del chat ───────────────────────────── */
+.files { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.file-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; background: var(--blue-100); color: var(--blue-text); border-radius: 999px; padding: 5px 12px; }
+.file-chip small { font-family: var(--font-mono); opacity: 0.75; }
+.file-chip button { background: none; border: 0; color: inherit; display: grid; place-items: center; padding: 2px; border-radius: 50%; cursor: pointer; }
+.file-chip.busy { color: var(--muted); background: var(--line-soft); }
+.file-thumb { display: block; width: 110px; height: 80px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.file-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.attached { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 0; border-top: 1px solid var(--line); align-items: center; }
+.file-err { color: var(--down); font-size: 12.5px; }
+.icon-btn.attach { flex: none; width: 44px; height: 44px; }
+.chat-main { position: relative; }
+.chat-main.dragging { outline: 2px dashed var(--blue); outline-offset: -6px; }
+.drop-hint { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: color-mix(in srgb, var(--card) 88%, transparent); font-family: var(--font-display); font-size: 20px; color: var(--blue-text); pointer-events: none; }
