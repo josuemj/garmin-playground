@@ -10,7 +10,7 @@ from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import Session
 
 from .fitparse import parse_fit, read_fit_bytes
-from .models import Activity, Lap, Sample, Weight
+from .models import Activity, GymSet, Lap, Sample, Weight
 from .store import Store
 
 
@@ -21,12 +21,13 @@ class IngestReport:
     without_fit: int = 0
     samples: int = 0
     laps: int = 0
+    gym_sets: int = 0
     weight: int = 0
     failed: list[tuple[int, str]] = field(default_factory=list)
 
     def __str__(self) -> str:
         s = (f"{self.activities} actividades, {self.with_samples} con series ({self.samples} muestras), "
-             f"{self.laps} laps, {self.without_fit} sin FIT usable, {self.weight} pesos, "
+             f"{self.laps} laps, {self.gym_sets} series de gym, {self.without_fit} sin FIT usable, {self.weight} pesos, "
              f"{len(self.failed)} FIT con error")
         for aid, err in self.failed[:10]:
             s += f"\n   ⚠ {aid}: {err}"
@@ -35,6 +36,12 @@ class IngestReport:
 
 def _dt(s: str | None) -> datetime:
     return datetime.strptime(s[:19], "%Y-%m-%d %H:%M:%S") if s else datetime(1970, 1, 1)
+
+
+def _best_splits(a: dict) -> dict | None:
+    """fastestSplit_<metros> del resumen → {"5000": segundos}"""
+    out = {k.split("_", 1)[1]: v for k, v in a.items() if k.startswith("fastestSplit_") and v}
+    return out or None
 
 
 def _activity_row(a: dict) -> dict:
@@ -55,6 +62,7 @@ def _activity_row(a: dict) -> dict:
         "location_name": a.get("locationName"),
         "total_sets": a.get("totalSets"), "total_reps": a.get("totalReps"),
         "hr_zones_s": zones if any(z is not None for z in zones) else None,
+        "best_splits": _best_splits(a),
         "has_samples": False, "has_gps": False,
     }
 
@@ -81,6 +89,9 @@ def ingest_activity(session: Session, store: Store, summary: dict, rep: IngestRe
         session.execute(insert(Sample), [{"activity_id": aid, **s} for s in parsed.samples])
         rep.samples += len(parsed.samples)
         rep.with_samples += 1
+    if parsed and parsed.sets:
+        session.execute(insert(GymSet), [{"activity_id": aid, **s} for s in parsed.sets])
+        rep.gym_sets += len(parsed.sets)
     if parsed and parsed.laps:
         session.execute(insert(Lap), [{"activity_id": aid, **lap} for lap in parsed.laps])
         rep.laps += len(parsed.laps)

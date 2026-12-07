@@ -58,3 +58,5 @@ def get_api_base() -> str:
 
 
 DB_PATH = Path(os.environ.get("GARMIN_DB_PATH", DATA_DIR / "garmin.db"))
+# El coach guarda chats, metas y planes aparte: `garmin rebuild-db` borra garmin.db pero NUNCA esta.
+COACH_DB_PATH = Path(os.environ.get("GARMIN_COACH_DB_PATH", DATA_DIR / "coach.db"))

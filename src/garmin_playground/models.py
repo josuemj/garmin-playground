@@ -38,6 +38,7 @@ class Activity(Base):
     total_sets: Mapped[int | None] = mapped_column(Integer)
     total_reps: Mapped[int | None] = mapped_column(Integer)
     hr_zones_s: Mapped[list | None] = mapped_column(JSON)  # segundos en zona 1..5
+    best_splits: Mapped[dict | None] = mapped_column(JSON)  # mejor tiempo (s) por distancia: {"5000": 1476.0, ...}
     has_samples: Mapped[bool] = mapped_column(default=False)
     has_gps: Mapped[bool] = mapped_column(default=False)
 
@@ -84,6 +85,20 @@ class Lap(Base):
     ascent_m: Mapped[float | None] = mapped_column(Float)
     descent_m: Mapped[float | None] = mapped_column(Float)
     calories: Mapped[float | None] = mapped_column(Float)
+
+
+class GymSet(Base):
+    """Series de fuerza leídas de los mensajes `set` del FIT (el peso suele venir vacío)."""
+    __tablename__ = "gym_sets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    activity_id: Mapped[int] = mapped_column(ForeignKey("activities.id", ondelete="CASCADE"), index=True)
+    idx: Mapped[int] = mapped_column(Integer)
+    exercise: Mapped[str] = mapped_column(String)  # p. ej. "deadlift"; "unknown" si el reloj no lo clasificó
+    subcategory: Mapped[str | None] = mapped_column(String)
+    reps: Mapped[int | None] = mapped_column(Integer)
+    weight_kg: Mapped[float | None] = mapped_column(Float)
+    duration_s: Mapped[float | None] = mapped_column(Float)
 
 
 class Weight(Base):

@@ -16,6 +16,7 @@ STEP_SPORTS = ("running", "walking", "hiking")
 class ParsedFit:
     samples: list[dict] = field(default_factory=list)
     laps: list[dict] = field(default_factory=list)
+    sets: list[dict] = field(default_factory=list)  # series de gym (solo las activas)
     avg_power: float | None = None
 
 
@@ -26,6 +27,13 @@ def _val(fr, *names):
             if v is not None:
                 return v
     return None
+
+
+def _first(v):
+    """Los campos de categoría pueden llegar como lista; nos quedamos con el primer valor."""
+    if isinstance(v, (list, tuple)):
+        v = v[0] if v else None
+    return str(v) if v is not None else None
 
 
 def read_fit_bytes(zip_path) -> bytes:
@@ -82,6 +90,14 @@ def parse_fit(raw: bytes, type_key: str = "") -> ParsedFit:
                     "ascent_m": _val(fr, "total_ascent"),
                     "descent_m": _val(fr, "total_descent"),
                     "calories": _val(fr, "total_calories"),
+                })
+            elif fr.name == "set":
+                if _val(fr, "set_type") not in (None, "active"):
+                    continue  # descansos
+                cat, sub_ = _first(_val(fr, "category")), _first(_val(fr, "category_subtype"))
+                out.sets.append({
+                    "idx": len(out.sets), "exercise": cat or "unknown", "subcategory": sub_,
+                    "reps": _val(fr, "repetitions"), "weight_kg": _val(fr, "weight"), "duration_s": _val(fr, "duration"),
                 })
             elif fr.name == "session":
                 out.avg_power = _val(fr, "avg_power", "avgPower")

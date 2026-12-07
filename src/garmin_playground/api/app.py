@@ -10,9 +10,12 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .. import config
+from ..coach.db import make_coach_engine, make_coach_sessions, migrate_coach
+from .coach import build_router
 from ..db import fold, make_engine, make_session_factory, migrate
 from ..groups import GROUPS, group_types
 from ..models import Activity, Lap, Sample, Weight
+from ..stats import bucket_series
 from ..store import Store
 from .sync_job import SyncJob, default_client
 
@@ -58,12 +61,19 @@ def lap_dict(lap: Lap) -> dict:
 
 
 def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | None" = None,
-               client_factory: Callable = default_client) -> FastAPI:
+               client_factory: Callable = default_client,
+               coach_sessions: "sessionmaker[Session] | None" = None) -> FastAPI:
     if sessions is None:
         engine = make_engine()
         migrate(engine)  # idempotente: crea la DB vacía si aún no existe
         sessions = make_session_factory(engine)
+    explicit_store = store is not None
     store = store or Store(config.DATA_DIR)
+    if coach_sessions is None:
+        # con un store explícito (tests) la DB del coach vive junto a él; si no, data/coach.db (independiente de rebuild-db)
+        cengine = make_coach_engine(f"sqlite:///{store.root / 'coach.db'}" if explicit_store else None)
+        migrate_coach(cengine)
+        coach_sessions = make_coach_sessions(cengine)
     job = SyncJob(sessions, store, client_factory)
     app = FastAPI(title="garmin-playground")
     app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -74,6 +84,8 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
             yield s
 
     Db = Annotated[Session, Depends(get_session)]
+
+    app.include_router(build_router(sessions, coach_sessions))
 
     @app.get("/api/health")
     def health(db: Db):
@@ -219,33 +231,7 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
         rows = db.scalars(apply_filters(select(Activity), type, group, date_from, date_to, min_km, max_km,
                                         min_elev, max_elev)).all()
         first = date_from or min((a.start_time.date() for a in rows), default=last)
-
-        def start_of(d: date) -> date:
-            if granularity == "week":
-                return d - timedelta(days=d.weekday())
-            return date(d.year, d.month if granularity == "month" else 1, 1)
-
-        def step(d: date) -> date:
-            if granularity == "week":
-                return d + timedelta(weeks=1)
-            if granularity == "year":
-                return date(d.year + 1, 1, 1)
-            return date(d.year + (d.month == 12), d.month % 12 + 1, 1)
-
-        buckets: dict[date, dict] = {}
-        cur, end = start_of(first), start_of(last)
-        while cur <= end:
-            buckets[cur] = {"start": cur.isoformat(), "km": 0.0, "elevation_m": 0.0, "seconds": 0.0, "sessions": 0}
-            cur = step(cur)
-        for a in rows:
-            b = buckets.get(start_of(a.start_time.date()))
-            if b:
-                b["km"] += (a.distance_m or 0) / 1000
-                b["elevation_m"] += a.elevation_gain_m or 0
-                b["seconds"] += a.duration_s or 0
-                b["sessions"] += 1
-        return [{**b, "km": round(b["km"], 2), "elevation_m": round(b["elevation_m"]), "seconds": round(b["seconds"])}
-                for b in buckets.values()]
+        return bucket_series(rows, granularity, first, last)
 
     @app.get("/api/weight")
     def get_weight(db: Db, date_from: date | None = None, date_to: date | None = None):
