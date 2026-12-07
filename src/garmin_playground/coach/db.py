@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from sqlalchemy import JSON, Engine, Float, Integer, String
+from datetime import datetime
+
+from sqlalchemy import JSON, DateTime, Engine, ForeignKey, Integer, String
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from .. import config
@@ -23,6 +25,30 @@ class AthleteProfile(CoachBase):
     resting_hr: Mapped[int | None] = mapped_column(Integer)
     extra: Mapped[dict | None] = mapped_column(JSON)  # días disponibles, equipo, lesiones… (se amplía en fases siguientes)
     notes: Mapped[str | None] = mapped_column(String)
+
+
+class Conversation(CoachBase):
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    title: Mapped[str] = mapped_column(String, default="Nueva conversación")
+    # hora local de Python en todo (CURRENT_TIMESTAMP de SQLite es UTC y descuadraba el orden)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class Message(CoachBase):
+    """Un turno tal como lo ve la API de Claude: `content` guarda los bloques SIN editar (texto, tool_use, tool_result,
+    thinking). Reenviarlos intactos es lo que mantiene válido el historial (append-only)."""
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String)  # user | assistant
+    content: Mapped[list] = mapped_column(JSON)
+    model: Mapped[str | None] = mapped_column(String)
+    usage: Mapped[dict | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.now)
 
 
 def make_coach_engine(url: str | None = None) -> Engine:

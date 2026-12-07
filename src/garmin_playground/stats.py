@@ -37,3 +37,27 @@ def bucket_series(rows: Iterable, g: Granularity, first: date, last: date) -> li
             b["sessions"] += 1
     return [{**b, "km": round(b["km"], 2), "elevation_m": round(b["elevation_m"]), "seconds": round(b["seconds"])}
             for b in buckets.values()]
+
+
+def summarize(rows) -> dict:
+    """Totales de un conjunto de actividades (km, tiempo, desnivel, ritmo medio ponderado, FC media, desglose por tipo)."""
+    km = sum((a.distance_m or 0) for a in rows) / 1000
+    secs = sum((a.duration_s or 0) for a in rows)
+    hr_w = sum((a.avg_hr or 0) * (a.duration_s or 0) for a in rows if a.avg_hr)
+    hr_t = sum((a.duration_s or 0) for a in rows if a.avg_hr)
+    moving = sum((a.duration_s or 0) for a in rows if a.distance_m)  # tiempo de las que tienen distancia
+    by_type: dict[str, dict] = {}
+    for a in rows:
+        t = by_type.setdefault(a.type_key, {"type_key": a.type_key, "sessions": 0, "km": 0.0, "seconds": 0.0})
+        t["sessions"] += 1
+        t["km"] += (a.distance_m or 0) / 1000
+        t["seconds"] += a.duration_s or 0
+    return {
+        "sessions": len(rows), "km": round(km, 2), "seconds": round(secs),
+        "elevation_m": round(sum((a.elevation_gain_m or 0) for a in rows)),
+        "avg_speed": (km * 1000 / moving) if moving and km else None,  # m/s ponderado por tiempo
+        "avg_hr": (hr_w / hr_t) if hr_t else None,
+        "longest_km": round(max(((a.distance_m or 0) for a in rows), default=0) / 1000, 2),
+        "by_type": sorted(({**t, "km": round(t["km"], 2), "seconds": round(t["seconds"])} for t in by_type.values()),
+                          key=lambda t: -t["sessions"]),
+    }

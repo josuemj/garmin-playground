@@ -184,3 +184,20 @@ def snapshot(db: Session, max_hr_override: int | None = None, today: date | None
             "records": rec, "best_efforts": be, "hr": hrp, "efficiency": efficiency(db, today, hrp["max_hr_used"]),
             "gym": gym(db, today), "weight": weight(db),
             "predictions_flat": {k: {"seconds": p["seconds"], "range_s": p["range_s"]} for k, p in preds.items() if p.get("ok")}}
+
+
+def gym_sessions(db: Session, limit: int = 6) -> list[dict]:
+    """Últimos entrenos de fuerza con series y repeticiones por ejercicio (el peso casi nunca viene del reloj)."""
+    acts = db.scalars(select(Activity).where(Activity.type_key == "strength_training").order_by(Activity.start_time.desc()).limit(limit)).all()
+    out = []
+    for a in acts:
+        per: dict[str, dict] = {}
+        for ex, reps, w in db.execute(select(GymSet.exercise, GymSet.reps, GymSet.weight_kg).where(GymSet.activity_id == a.id)):
+            e = per.setdefault(ex, {"exercise": ex, "sets": 0, "reps": 0, "max_weight_kg": None})
+            e["sets"] += 1
+            e["reps"] += reps or 0
+            if w is not None:
+                e["max_weight_kg"] = max(e["max_weight_kg"] or 0, w)
+        out.append({"id": a.id, "date": a.start_time.date().isoformat(), "minutes": round((a.duration_s or 0) / 60), "avg_hr": a.avg_hr,
+                    "exercises": sorted(per.values(), key=lambda e: -e["reps"])})
+    return out

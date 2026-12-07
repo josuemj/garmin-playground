@@ -1,0 +1,148 @@
+"""Herramientas (solo lectura) que el entrenador puede llamar. Todo número sale de aquí, no del modelo."""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..models import Activity, Weight
+from ..queries import UnknownGroup, apply_filters
+from ..stats import summarize
+from . import analytics, pace_zones
+from .db import AthleteProfile
+from .predict import predict_race
+
+MAX_RESULT_CHARS = 14000
+
+
+@dataclass
+class ToolCtx:
+    db: Session  # DB principal (Garmin)
+    cdb: Session  # DB del coach
+    today: date
+
+
+def _tool(name: str, description: str, properties: dict | None = None, required: list[str] | None = None) -> dict:
+    return {"name": name, "description": description,
+            "input_schema": {"type": "object", "properties": properties or {}, "required": required or [], "additionalProperties": False}}
+
+
+_FILTERS = {
+    "group": {"type": "string", "enum": ["running", "cycling", "other"], "description": "Enfoque: running (incluye trail, cinta, caminata, senderismo), cycling u other (fuerza, cardio…)"},
+    "type": {"type": "string", "description": "Tipo exacto de Garmin, p. ej. trail_running, strength_training, treadmill_running"},
+    "date_from": {"type": "string", "description": "YYYY-MM-DD"}, "date_to": {"type": "string", "description": "YYYY-MM-DD"},
+}
+
+TOOLS: list[dict] = [
+    _tool("get_athlete_snapshot", "Foto completa de la capacidad actual: frescura de datos, volumen y rampa, constancia, récords, mejores marcas, "
+          "zonas de FC y distribución, eficiencia aeróbica, gym, peso y predicciones en plano. Llámala primero para cualquier análisis o plan."),
+    _tool("get_activities", "Lista actividades recientes con filtros (más nuevas primero). Úsala para ver sesiones concretas.",
+          {**_FILTERS, "min_km": {"type": "number"}, "min_elev": {"type": "number", "description": "desnivel positivo mínimo (m)"},
+           "q": {"type": "string", "description": "texto en nombre o lugar"}, "limit": {"type": "integer", "description": "máx. 40, por defecto 15"}}),
+    _tool("get_period_summary", "Totales de un periodo (sesiones, km, desnivel, tiempo, ritmo/FC medios, desglose por tipo). Sirve para comparar semanas o meses.",
+          {**_FILTERS}, ["date_from", "date_to"]),
+    _tool("get_gym_sessions", "Últimos entrenos de gym con series y repeticiones por ejercicio. El reloj NO guarda el peso levantado.",
+          {"limit": {"type": "integer", "description": "máx. 20, por defecto 6"}}),
+    _tool("get_weight_history", "Registros de peso corporal (kg) de los últimos N días.", {"days": {"type": "integer", "description": "por defecto 120"}}),
+    _tool("pace_to_zone", "Dado un ritmo (p. ej. '5:30' por km), devuelve FC esperada y zona según las muestras reales del atleta. Incluye notas de confianza.",
+          {"pace": {"type": "string", "description": "mm:ss por km, p. ej. 5:30"}, "terrain": {"type": "string", "enum": ["flat", "uphill"], "description": "flat (±2%) o uphill (5-15%)"}}, ["pace"]),
+    _tool("zone_to_pace", "Dada una zona de FC (1-5), devuelve el rango de ritmos en que el atleta suele estar en ella, o dice que casi no tiene datos.",
+          {"zone": {"type": "integer", "minimum": 1, "maximum": 5}, "terrain": {"type": "string", "enum": ["flat", "uphill"]}}, ["zone"]),
+    _tool("predict_race", "Estima el tiempo de una carrera (Riegel + desnivel, calibrado con sus trails largos). Es una estimación con rango, sin clima ni nutrición.",
+          {"distance_km": {"type": "number"}, "elevation_m": {"type": "number", "description": "desnivel positivo total, 0 si es plano"}}, ["distance_km"]),
+    _tool("get_profile", "Perfil guardado del atleta: FC máx./reposo y notas. Puede estar vacío."),
+]
+TOOL_NAMES = {t["name"] for t in TOOLS}
+
+
+def _date(v: str | None) -> date | None:
+    return date.fromisoformat(v) if v else None
+
+
+def _pace_secs(text: str) -> float:
+    m = re.fullmatch(r"\s*(\d{1,2})(?:[:'](\d{1,2}))?\s*", str(text))
+    if not m:
+        raise ValueError("ritmo inválido; usa mm:ss por km, p. ej. 5:30")
+    s = int(m.group(1)) * 60 + int(m.group(2) or 0)
+    if not 150 <= s <= 1500:
+        raise ValueError("ritmo fuera de rango (2:30–25:00 por km)")
+    return float(s)
+
+
+def _max_hr(ctx: ToolCtx) -> float:
+    p = ctx.cdb.get(AthleteProfile, 1)
+    return (p.max_hr if p and p.max_hr else None) or analytics.hr_profile(ctx.db, ctx.today, None)["max_hr_used"]
+
+
+def _row(a: Activity) -> dict:
+    speed = a.avg_speed or 0
+    return {"id": a.id, "date": a.start_time.date().isoformat(), "type": a.type_key, "name": a.name,
+            "km": round((a.distance_m or 0) / 1000, 2), "elev_m": round(a.elevation_gain_m or 0), "minutes": round((a.duration_s or 0) / 60),
+            "avg_hr": round(a.avg_hr) if a.avg_hr else None, "max_hr": round(a.max_hr) if a.max_hr else None,
+            "pace_min_km": pace_zones.fmt_pace(1000 / speed) if speed > 0.5 and a.distance_m else None}
+
+
+def execute(name: str, args: dict, ctx: ToolCtx) -> dict:
+    """Ejecuta una herramienta y devuelve un dict serializable. Los errores se devuelven como {"error": ...}."""
+    if name not in TOOL_NAMES:
+        return {"error": f"herramienta desconocida: {name}"}
+    try:
+        if name == "get_athlete_snapshot":
+            p = ctx.cdb.get(AthleteProfile, 1)
+            return analytics.snapshot(ctx.db, p.max_hr if p else None, ctx.today)
+        if name == "get_activities":
+            q = apply_filters(select(Activity), [args["type"]] if args.get("type") else None, args.get("group"), _date(args.get("date_from")),
+                              _date(args.get("date_to")), args.get("min_km"), None, args.get("min_elev"), None, args.get("q"))
+            rows = ctx.db.scalars(q.order_by(Activity.start_time.desc()).limit(min(int(args.get("limit") or 15), 40))).all()
+            return {"count": len(rows), "activities": [_row(a) for a in rows]}
+        if name == "get_period_summary":
+            q = apply_filters(select(Activity), [args["type"]] if args.get("type") else None, args.get("group"), _date(args["date_from"]), _date(args["date_to"]))
+            s = summarize(ctx.db.scalars(q).all())
+            s["avg_pace_min_km"] = pace_zones.fmt_pace(1000 / s["avg_speed"]) if s["avg_speed"] else None
+            return s
+        if name == "get_gym_sessions":
+            return {"sessions": analytics.gym_sessions(ctx.db, min(int(args.get("limit") or 6), 20)),
+                    "note": "el reloj no guarda el peso levantado; pregunta al atleta sus cargas de trabajo"}
+        if name == "get_weight_history":
+            since = ctx.today - timedelta(days=int(args.get("days") or 120))
+            return {"records": [{"day": d.isoformat(), "kg": kg} for d, kg in ctx.db.execute(select(Weight.day, Weight.kg).where(Weight.day >= since).order_by(Weight.day))]}
+        if name == "pace_to_zone":
+            terrain = args.get("terrain") or "flat"
+            pace = _pace_secs(args["pace"])
+            return {**pace_zones.pace_to_zone(analytics.curves(ctx.db, ctx.today)[terrain], _max_hr(ctx), pace), "terrain": terrain, "pace": pace_zones.fmt_pace(pace)}
+        if name == "zone_to_pace":
+            terrain = args.get("terrain") or "flat"
+            res = pace_zones.zone_to_pace(analytics.curves(ctx.db, ctx.today)[terrain], _max_hr(ctx), int(args["zone"]))
+            if res.get("ok"):
+                res["pace_range"] = [pace_zones.fmt_pace(x) for x in res["pace_range_s_km"]]
+            return {**res, "terrain": terrain}
+        if name == "predict_race":
+            res = predict_race(analytics.best_efforts(ctx.db), float(args["distance_km"]), float(args.get("elevation_m") or 0), analytics.records(ctx.db)["long_trails"])
+            if res.get("ok"):
+                res["hms"] = _hms(res["seconds"]); res["range_hms"] = [_hms(x) for x in res["range_s"]]
+            return res
+        if name == "get_profile":
+            p = ctx.cdb.get(AthleteProfile, 1)
+            return {"max_hr": p.max_hr, "resting_hr": p.resting_hr, "notes": p.notes, "extra": p.extra or {}} if p else {"empty": True}
+    except UnknownGroup:
+        return {"error": "grupo desconocido (usa running, cycling u other)"}
+    except (KeyError, ValueError, TypeError) as e:
+        return {"error": f"argumentos inválidos: {str(e)[:150]}"}
+    return {"error": "sin implementar"}
+
+
+def _hms(s: float) -> str:
+    h, rem = divmod(round(s), 3600)
+    return f"{h}:{rem // 60:02d}:{rem % 60:02d}"
+
+
+def to_result_text(result: dict) -> str:
+    """JSON compacto con tope de tamaño (el contexto se paga en cada turno)."""
+    text = json.dumps(result, ensure_ascii=False, default=str, separators=(",", ":"))
+    if len(text) > MAX_RESULT_CHARS:
+        text = text[:MAX_RESULT_CHARS] + '…[resultado truncado: pide un periodo o filtro más acotado]'
+    return text

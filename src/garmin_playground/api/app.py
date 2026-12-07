@@ -13,10 +13,12 @@ from .. import config
 from ..coach.db import make_coach_engine, make_coach_sessions, migrate_coach
 from .coach import build_router
 from ..db import fold, make_engine, make_session_factory, migrate
-from ..groups import GROUPS, group_types
+from ..groups import GROUPS
+from ..queries import UnknownGroup, apply_filters as _apply_filters
 from ..models import Activity, Lap, Sample, Weight
-from ..stats import bucket_series
+from ..stats import bucket_series, summarize
 from ..store import Store
+from ..coach.llm import default_llm
 from .sync_job import SyncJob, default_client
 
 SAMPLE_FIELDS = ("distance_m", "hr", "speed", "altitude", "lat", "lon", "cadence", "power", "temperature")
@@ -27,33 +29,11 @@ def activity_dict(a: Activity) -> dict:
                      else getattr(a, c.name)) for c in Activity.__table__.columns}
 
 
-def apply_filters(stmt, types=None, group=None, date_from=None, date_to=None, min_km=None, max_km=None,
-                  min_elev=None, max_elev=None, q=None):
-    """Filtros compartidos por la lista, el resumen y las series mensuales."""
-    wanted = [t for x in (types or []) for t in x.split(",") if t]
-    if not wanted and group:
-        wanted = group_types(group) or []
-        if not wanted:
-            raise HTTPException(404, "Grupo desconocido")
-    if wanted:
-        stmt = stmt.where(Activity.type_key.in_(wanted))
-    if q and q.strip():
-        # cada palabra debe aparecer en nombre, lugar o tipo (sin mayúsculas ni acentos)
-        for word in (fold(q) or "").split():
-            like = f"%{word.replace('%', '')}%"
-            stmt = stmt.where(or_(func.fold(Activity.name).like(like),
-                                  func.fold(Activity.location_name).like(like),
-                                  func.fold(func.replace(Activity.type_key, "_", " ")).like(like)))
-    if date_from:
-        stmt = stmt.where(Activity.start_time >= datetime.combine(date_from, datetime.min.time()))
-    if date_to:
-        stmt = stmt.where(Activity.start_time < datetime.combine(date_to + timedelta(days=1), datetime.min.time()))
-    for col, lo, hi, k in ((Activity.distance_m, min_km, max_km, 1000), (Activity.elevation_gain_m, min_elev, max_elev, 1)):
-        if lo is not None:
-            stmt = stmt.where(col >= lo * k)
-        if hi is not None:
-            stmt = stmt.where(col <= hi * k)
-    return stmt
+def apply_filters(*args, **kwargs):
+    try:
+        return _apply_filters(*args, **kwargs)
+    except UnknownGroup:
+        raise HTTPException(404, "Grupo desconocido")
 
 
 def lap_dict(lap: Lap) -> dict:
@@ -62,7 +42,8 @@ def lap_dict(lap: Lap) -> dict:
 
 def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | None" = None,
                client_factory: Callable = default_client,
-               coach_sessions: "sessionmaker[Session] | None" = None) -> FastAPI:
+               coach_sessions: "sessionmaker[Session] | None" = None,
+               llm_factory: Callable = default_llm) -> FastAPI:
     if sessions is None:
         engine = make_engine()
         migrate(engine)  # idempotente: crea la DB vacía si aún no existe
@@ -85,7 +66,7 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
 
     Db = Annotated[Session, Depends(get_session)]
 
-    app.include_router(build_router(sessions, coach_sessions))
+    app.include_router(build_router(sessions, coach_sessions, llm_factory))
 
     @app.get("/api/health")
     def health(db: Db):
@@ -171,26 +152,7 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
                 min_elev: float | None = None, max_elev: float | None = None):
         rows = db.scalars(apply_filters(select(Activity), type, group, date_from, date_to, min_km, max_km,
                                         min_elev, max_elev)).all()
-        km = sum((a.distance_m or 0) for a in rows) / 1000
-        secs = sum((a.duration_s or 0) for a in rows)
-        hr_w = sum((a.avg_hr or 0) * (a.duration_s or 0) for a in rows if a.avg_hr)
-        hr_t = sum((a.duration_s or 0) for a in rows if a.avg_hr)
-        moving = sum((a.duration_s or 0) for a in rows if a.distance_m)  # tiempo de las que tienen distancia
-        by_type: dict[str, dict] = {}
-        for a in rows:
-            t = by_type.setdefault(a.type_key, {"type_key": a.type_key, "sessions": 0, "km": 0.0, "seconds": 0.0})
-            t["sessions"] += 1
-            t["km"] += (a.distance_m or 0) / 1000
-            t["seconds"] += a.duration_s or 0
-        return {
-            "sessions": len(rows), "km": round(km, 2), "seconds": round(secs),
-            "elevation_m": round(sum((a.elevation_gain_m or 0) for a in rows)),
-            "avg_speed": (km * 1000 / moving) if moving and km else None,  # m/s ponderado por tiempo
-            "avg_hr": (hr_w / hr_t) if hr_t else None,
-            "longest_km": round(max(((a.distance_m or 0) for a in rows), default=0) / 1000, 2),
-            "by_type": sorted(({**t, "km": round(t["km"], 2), "seconds": round(t["seconds"])} for t in by_type.values()),
-                              key=lambda t: -t["sessions"]),
-        }
+        return summarize(rows)
 
     @app.get("/api/stats/monthly")
     def monthly(db: Db, type: Annotated[list[str] | None, Query()] = None, group: str | None = None,
