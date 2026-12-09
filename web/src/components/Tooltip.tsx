@@ -12,8 +12,8 @@ export function useChartTheme() {
       cursor: { stroke: C.blue300 },
       isAnimationActive: false,
     } as const,
-    axis: { stroke: C.meta, tick: { fill: C.muted, fontSize: 11, fontFamily: "var(--font-mono)" }, tickLine: false } as const,
-    gridStroke: C.lineSoft,
-    axisLine: { stroke: C.line },
+    axis: { stroke: C.axisLine, tick: { fill: C.tick, fontSize: 11, fontFamily: "var(--font-mono)" }, tickLine: false } as const,
+    gridStroke: C.grid,
+    axisLine: { stroke: C.axisLine, strokeWidth: 1.5 },
   };
 }

@@ -10,6 +10,7 @@ import WeightChart from "../components/WeightChart";
 import { GROUP_META } from "../typeMeta";
 import { useTheme } from "../theme";
 import { useGranularity } from "../useGranularity";
+import Tabs from "../components/Tabs";
 
 const sign = (d: number, digits = 0) => `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(digits)}`;
 const SUB = { week: "Semana en curso", month: "Mes en curso", year: "Año en curso" };
@@ -53,11 +54,7 @@ export default function Dashboard() {
           {series.data ? (
             <PeriodChart key={g + gk} data={series.data} g={g} color={gcolor}
               extra={
-                <div className="tabs" role="group" aria-label="Enfoque">
-                  {[["", "Todo"], ...(groups.data ?? []).map((x) => [x.key, x.label])].map(([k, l]) => (
-                    <button key={k} className="tab" aria-pressed={gk === k} onClick={() => setGk(k)}>{l}</button>
-                  ))}
-                </div>} />
+                <Tabs label="Enfoque" value={gk} onChange={setGk} items={[["", "Todo"], ...(groups.data ?? []).map((x): [string, string] => [x.key, x.label])]} />} />
           ) : <div className="skeleton" style={{ height: 340 }} />}
         </div>
         <div className="card tint">

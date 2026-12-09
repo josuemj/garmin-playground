@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../../api";
 import { hms, parsePace } from "../../format";
 import { ZONES } from "../../theme";
+import Tabs from "../Tabs";
 
 const zoneColor = (z?: number) => (z && z >= 1 ? ZONES[Math.min(z, 5) - 1] : "var(--meta)");
 
@@ -18,10 +19,7 @@ export default function PaceCalculator() {
     <div className="card">
       <div className="section-head">
         <h2 className="h2">Ritmo ↔ zona</h2>
-        <div className="tabs" role="group" aria-label="Terreno">
-          <button className="tab" aria-pressed={terrain === "flat"} onClick={() => setTerrain("flat")}>Plano</button>
-          <button className="tab" aria-pressed={terrain === "uphill"} onClick={() => setTerrain("uphill")}>Cuesta 5–15%</button>
-        </div>
+        <Tabs label="Terreno" value={terrain} onChange={setTerrain} items={[["flat", "Plano"], ["uphill", "Cuesta 5–15%"]]} />
       </div>
       <div className="calc-row">
         <label htmlFor="pace" className="muted">Quiero correr a</label>

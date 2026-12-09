@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Samples } from "../api";
 import { useTheme } from "../theme";
 import { duration, speedLabel } from "../format";
+import Tabs from "./Tabs";
 import {
   bearing, buildRoute, gradientExpr, idxAtDist, lerpAt, mix, PAL_ELE, PAL_HR, PAL_SPD, ptIndexForSample, range,
   type Palette, type RoutePt,
@@ -266,21 +267,16 @@ export default function RouteExplorer({ samples, typeKey, startTime, hover }: Pr
   };
 
   if (pts.length < 2 || D < 30) return null;
-  const Tabs = <T extends string>({ value, on, items, label }: { value: T; on: (v: T) => void; items: [T, string, boolean?][]; label: string }) => (
-    <div className="tabs" role="group" aria-label={label}>
-      {items.filter((i) => i[2] !== false).map(([k, t]) => <button key={k} className="tab" aria-pressed={value === k} onClick={() => on(k)}>{t}</button>)}
-    </div>
-  );
   const ref = (k: string) => (el: HTMLElement | null) => { hud.current[k] = el; };
 
   return (
     <div className="explorer">
       <div className="ex-bar">
         <button className="btn primary" onClick={() => setPlaying((p) => !p)} disabled={!ready} aria-pressed={playing}>{playing ? "❚❚ Pausa" : "▶ Recorrido"}</button>
-        <Tabs label="Velocidad" value={String(rate) as "1"} on={(v) => setRate(Number(v))} items={[["1", "1×"], ["2", "2×"], ["4", "4×"], ["8", "8×"]]} />
-        <Tabs label="Vista" value={view} on={setView} items={[["2d", "2D"], ["3d", "3D"]]} />
-        <Tabs label="Color de la ruta" value={color} on={setColor} items={[["ele", "Altura", hasAlt], ["hr", "Pulso", hasHr], ["spd", "Ritmo", hasSpd]]} />
-        <Tabs label="Mapa base" value={base} on={setBase} items={[["sat", "Satélite"], ["topo", "Topo"], ["dark", "Mapa"]]} />
+        <Tabs label="Velocidad" value={String(rate) as "1"} onChange={(v) => setRate(Number(v))} items={[["1", "1×"], ["2", "2×"], ["4", "4×"], ["8", "8×"]]} />
+        <Tabs label="Vista" value={view} onChange={setView} items={[["2d", "2D"], ["3d", "3D"]]} />
+        <Tabs label="Color de la ruta" value={color} onChange={setColor} items={[["ele", "Altura", hasAlt], ["hr", "Pulso", hasHr], ["spd", "Ritmo", hasSpd]]} />
+        <Tabs label="Mapa base" value={base} onChange={setBase} items={[["sat", "Satélite"], ["topo", "Topo"], ["dark", "Mapa"]]} />
         <button className="btn spacer" onClick={() => { setPlaying(false); overview(true); }} disabled={!ready}>Vista general</button>
       </div>
       <div className="ex-map">

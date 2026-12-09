@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { api } from "../api";
@@ -15,6 +16,8 @@ export default function Activities() {
   const date_from = sp.get("from") ?? "", date_to = sp.get("to") ?? "", min_km = sp.get("min_km") ?? "";
   const offset = Number(sp.get("offset") ?? 0);
   const urlQ = sp.get("q") ?? "";
+  const activeCount = types.length + (date_from ? 1 : 0) + (date_to ? 1 : 0) + (min_km ? 1 : 0);
+  const [open, setOpen] = useState(activeCount > 0);
   const [text, setText] = useState(urlQ);
   const input = useRef<HTMLInputElement>(null);
   const loc = useLocation();
@@ -63,7 +66,13 @@ export default function Activities() {
         {text && <button className="clear" onClick={() => { setText(""); set({ q: null }); input.current?.focus(); }} aria-label="Borrar búsqueda">×</button>}
       </div>
 
-      <div className="filters enter" style={{ ["--i" as string]: 1 }}>
+      <div className="card enter" style={{ ["--i" as string]: 1, padding: "14px 20px", marginBottom: 20 }}>
+      <button className="filters-toggle" aria-expanded={open} aria-controls="filters-panel" onClick={() => setOpen((o) => !o)}>
+        Filtros{activeCount > 0 && <span className="n">{activeCount}</span>}
+        <ChevronDown size={18} aria-hidden />
+      </button>
+      <div id="filters-panel" className="filters-panel" data-open={open}><div>
+      <div className="filters">
         <div className="field chips-field">
           <label>Tipo</label>
           <div className="chips">
@@ -77,6 +86,8 @@ export default function Activities() {
         <div className="field"><label htmlFor="from">Desde</label><input id="from" type="date" value={date_from} onChange={(e) => set({ from: e.target.value })} /></div>
         <div className="field"><label htmlFor="to">Hasta</label><input id="to" type="date" value={date_to} onChange={(e) => set({ to: e.target.value })} /></div>
         <div className="field"><label htmlFor="mk">Mín. km</label><input id="mk" type="number" min={0} step={1} value={min_km} onChange={(e) => set({ min_km: e.target.value })} /></div>
+      </div>
+      </div></div>
       </div>
 
       {q.isError && <div className="error">No se pudo cargar la API.</div>}

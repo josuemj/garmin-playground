@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { api, type ActivityFilters, type Summary } from "../api";
 import { GRANULARITIES, hours, monthName, monthRange, pctDelta, speedLabel, ymd, type Granularity } from "../format";
+import Tabs from "./Tabs";
 
 type Period = { mode: Granularity; y: number; m: number; mon: string };
 const addDays = (iso: string, n: number) => { const d = new Date(iso + "T00:00"); d.setDate(d.getDate() + n); return ymd(d); };
@@ -70,9 +71,7 @@ export default function Compare({ g, filters, years, last, color, emphasize, pac
     <div className="card">
       <div className="section-head">
         <h2 className="h2">Comparar períodos</h2>
-        <div className="tabs" role="group" aria-label="Tipo de período">
-          {GRANULARITIES.map(([k, l]) => <button key={k} className="tab" aria-pressed={mode === k} onClick={() => change(k)}>{l}</button>)}
-        </div>
+        <Tabs label="Tipo de período" value={mode} onChange={change} items={GRANULARITIES.map(([k, l]) => [k, l])} />
       </div>
       <div className="cmp">
         <div className="cmp-head"><span /><Picker value={a} onChange={(p) => setPair([p, b])} years={years} color={color} /><Picker value={b} onChange={(p) => setPair([a, p])} years={years} color={color} /><span className="muted cmp-d">Cambio</span></div>
