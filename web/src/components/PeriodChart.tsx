@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { SeriesPoint } from "../api";
 import { hours, periodLabel, type Granularity } from "../format";
+import Tabs from "./Tabs";
 import { useChartTheme } from "./Tooltip";
 
 const METRICS = {
@@ -18,6 +19,7 @@ export default function PeriodChart({ data, g, color, initial = "km", extra }: {
 }) {
   const { axis, axisLine, gridStroke, tipStyle } = useChartTheme();
   const [k, setK] = useState<MetricKey>(initial);
+  const [hover, setHover] = useState<number | null>(null);
   const m = METRICS[k];
   const rows = data.map((d) => ({ label: periodLabel(g, d.start), v: m.get(d), sessions: d.sessions }));
   // resalta el periodo en curso (o el último con datos si el actual aún está vacío)
@@ -28,21 +30,17 @@ export default function PeriodChart({ data, g, color, initial = "km", extra }: {
       <div className="section-head">
         <h2 className="h2">{TITLE[g]}</h2>
         {extra}
-        <div className="tabs" role="group" aria-label="Métrica">
-          {(Object.keys(METRICS) as MetricKey[]).map((key) => (
-            <button key={key} className="tab" aria-pressed={k === key} onClick={() => setK(key)}>{METRICS[key].label}</button>
-          ))}
-        </div>
+        <Tabs label="Métrica" value={k} onChange={setK} items={(Object.keys(METRICS) as MetricKey[]).map((key) => [key, METRICS[key].label])} />
       </div>
       <div style={{ height: 280 }}>
         <ResponsiveContainer>
-          <BarChart data={rows} margin={{ top: 8, right: 0, left: -12, bottom: 0 }}>
+          <BarChart data={rows} margin={{ top: 8, right: 0, left: -12, bottom: 0 }} onMouseMove={(s) => setHover(s?.activeTooltipIndex != null ? Number(s.activeTooltipIndex) : null)} onMouseLeave={() => setHover(null)}>
             <CartesianGrid stroke={gridStroke} vertical={false} />
             <XAxis dataKey="label" {...axis} axisLine={axisLine} interval="preserveStartEnd" minTickGap={g === "week" ? 22 : 18} />
             <YAxis {...axis} axisLine={false} width={48} allowDecimals={false} />
             <Tooltip {...tipStyle} cursor={{ fill: `${color}26` }} formatter={(v, _n, p) => [`${m.fmt(Number(v))} · ${p.payload.sessions} ses.`, m.label]} />
             <Bar dataKey="v" radius={[5, 5, 0, 0]} animationDuration={400} animationEasing="ease-out">
-              {rows.map((_, i) => <Cell key={i} fill={color} fillOpacity={i === hi ? 1 : 0.5} />)}
+              {rows.map((_, i) => <Cell key={i} fill={color} fillOpacity={i === (hover ?? hi) ? 1 : 0.5} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer>

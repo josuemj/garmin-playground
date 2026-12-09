@@ -1,9 +1,6 @@
 import { GRANULARITIES, type Granularity } from "../format";
+import Tabs from "./Tabs";
 
 export default function GranularityTabs({ value, onChange }: { value: Granularity; onChange: (g: Granularity) => void }) {
-  return (
-    <div className="tabs lg" role="group" aria-label="Periodo">
-      {GRANULARITIES.map(([k, l]) => <button key={k} className="tab" aria-pressed={value === k} onClick={() => onChange(k)}>{l}</button>)}
-    </div>
-  );
+  return <Tabs lg label="Periodo" value={value} onChange={onChange} items={GRANULARITIES.map(([k, l]) => [k, l])} />;
 }

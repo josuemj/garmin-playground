@@ -68,7 +68,7 @@ export default function Focus() {
   ] : [];
 
   return (
-    <div style={{ ["--c" as string]: meta.color }}>
+    <div className="focus-accent" style={{ ["--c" as string]: meta.color }}>
       <Link to="/" className="back">← Dashboard</Link>
       <div className="focus-hero enter">
         <span className="fh-icon"><Icon size={34} strokeWidth={2} /></span>
