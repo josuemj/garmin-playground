@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from ..coach import analytics, pace_zones
 from ..coach.agent import run_chat
 from ..coach.db import AthleteProfile, Conversation, Message, Upload
-from ..coach.uploads import MARKER, UploadError, save_upload
+from ..coach.uploads import DATE_MARKER, MARKER, UploadError, save_upload
 from ..coach.predict import predict_race
 
 
@@ -44,7 +44,7 @@ def display_messages(rows: list[Message]) -> list[dict]:
         blocks = m.content if isinstance(m.content, list) else []
         texts = [b.get("text", "") for b in blocks if b.get("type") == "text"]
         attachments = [dict(zip(("kind", "id", "name"), mk.groups())) for t in texts if (mk := MARKER.match(t))]
-        text = "".join(t for t in texts if not MARKER.match(t))
+        text = "".join(t for t in texts if not MARKER.match(t) and not DATE_MARKER.match(t))
         tools = [b["name"] for b in blocks if b.get("type") == "tool_use"]
         if m.role == "assistant":
             if cur is None:

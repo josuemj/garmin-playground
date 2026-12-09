@@ -82,7 +82,8 @@ def test_tool_loop_persists_and_resends_history_unedited(stack):
     assert second[1]["content"][0] == {"type": "thinking", "thinking": "", "signature": "sig-abc"}  # el thinking vuelve sin tocar
     result = json.loads(second[2]["content"][0]["content"])
     assert second[2]["content"][0]["tool_use_id"] == "toolu_1" and result["km"] == 15.0 and result["sessions"] == 2  # solo running
-    assert llm.calls[0]["effort"] == "medium" and llm.calls[0]["tools"] == tools.TOOLS and "Hoy es domingo 2026-12-06" in llm.calls[0]["system"][0]["text"]
+    assert llm.calls[0]["effort"] == "medium" and llm.calls[0]["tools"] == tools.TOOLS and "Hoy es" not in llm.calls[0]["system"][0]["text"]  # el prompt no lleva fecha (ver test del prefijo)
+    assert llm.calls[0]["messages"][0]["content"][-1] == {"type": "text", "text": "[fecha de hoy: domingo 2026-12-06]"}
     # persistido: user, assistant, user(tool_result), assistant
     _, CS, _ = stack
     with CS() as c:
@@ -194,3 +195,50 @@ def test_api_without_credentials_is_503_not_a_crash(client):
     assert r.status_code == 503 and "ANTHROPIC_API_KEY" in r.json()["detail"]
     assert c.post(f"/api/coach/conversations/{cid}/chat", json={"message": ""}).status_code == 422
     assert c.post("/api/coach/conversations/999/chat", json={"message": "x"}).status_code == 404
+
+
+def test_prefix_is_stable_across_days_so_thinking_signatures_stay_valid(stack):
+    """Regresión: el prompt llevaba la fecha y al cambiar el día la API rechazaba el historial ('signature … bound to a different conversation')."""
+    S, CS, _ = stack
+    day1 = FakeLLM([tool_turn("get_profile", {}), text_turn("uno")])
+    agent.run_chat(day1, S, CS, 1, "primero", [].append, today=date(2026, 12, 6))
+    day2 = FakeLLM([text_turn("dos")])
+    agent.run_chat(day2, S, CS, 1, "segundo", [].append, today=date(2026, 12, 7))
+    assert day2.calls[0]["system"] == day1.calls[0]["system"]  # mismo system
+    assert day2.calls[0]["tools"] == day1.calls[0]["tools"]  # mismas herramientas
+    sent_on_day1 = day1.calls[1]["messages"] + [{"role": "assistant", "content": [{"type": "text", "text": "uno"}]}]  # lo que ya se envió + la respuesta
+    assert day2.calls[0]["messages"][: len(sent_on_day1)] == sent_on_day1  # el historial solo CRECE: nada anterior cambió
+    assert day2.calls[0]["messages"][-1]["content"][-1]["text"] == "[fecha de hoy: lunes 2026-12-07]"  # la fecha nueva va al final
+
+
+def test_display_hides_date_marker(client):
+    c, holder = client
+    cid = c.post("/api/coach/conversations").json()["id"]
+    with c.stream("POST", f"/api/coach/conversations/{cid}/chat", json={"message": "hola"}) as r:
+        list(r.iter_lines())
+    msgs = c.get(f"/api/coach/conversations/{cid}/messages").json()["messages"]
+    assert msgs[0]["text"] == "hola" and "fecha de hoy" not in json.dumps(msgs)
+
+
+def test_anthropic_request_opts_into_drop_block():
+    """La petición real lleva drop_block + su header beta (si no, un cambio de prefijo rompería la conversación)."""
+    from types import SimpleNamespace as NS
+    from garmin_playground.coach.llm import AnthropicLLM
+
+    seen = {}
+
+    class Stream:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def __iter__(self): return iter([])
+        def get_final_message(self):
+            blk = NS(model_dump=lambda **k: {"type": "text", "text": "ok"})
+            return NS(content=[blk], stop_reason="end_turn", model="m", usage=NS(input_tokens=1, output_tokens=2, cache_read_input_tokens=0, cache_creation_input_tokens=0),
+                      input_transformations=[NS(type="thinking_dropped"), NS(type="otro")])
+
+    llm = AnthropicLLM.__new__(AnthropicLLM)
+    llm.client = NS(beta=NS(messages=NS(stream=lambda **kw: seen.update(kw) or Stream())))
+    out = llm.run_turn(model="claude-sonnet-5-5", system=[], messages=[], tools=[], effort="medium", on_text=lambda t: None, on_tool=lambda n: None)
+    assert seen["thinking"] == {"type": "adaptive", "block_binding": {"prefix_mismatch_behavior": "drop_block"}}
+    assert "thinking-binding-controls-2026-08-01" in seen["betas"] and seen["fallbacks"] == "default"
+    assert out.usage["thinking_dropped"] == 1 and out.blocks == [{"type": "text", "text": "ok"}]

@@ -18,6 +18,7 @@ MAX_IMAGE = 10 * 1024 * 1024
 MAX_SIDE = 1568  # px del lado largo: suficiente para leer perfiles y carteles sin disparar tokens
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 MARKER = re.compile(r"^\[adjunto (gpx|imagen) id=([0-9a-f]{12}) nombre=(.+)\]$")
+DATE_MARKER = re.compile(r"^\[fecha de hoy: .+\]$")  # contexto para el modelo; no se muestra en la UI
 
 
 class UploadError(ValueError):

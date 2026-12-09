@@ -24,8 +24,14 @@ def model_name() -> str:
     return os.environ.get("COACH_MODEL", DEFAULT_MODEL)
 
 
-def build_system(today: date) -> list[dict]:
-    return [{"type": "text", "text": f"{PROMPT}\n\nHoy es {WEEKDAYS[today.weekday()]} {today.isoformat()}."}]
+def build_system() -> list[dict]:
+    """Prompt ESTÁTICO. La firma de los bloques de thinking depende de (system + tools + mensajes previos): si el prompt cambiara
+    cada día (por la fecha), toda conversación de ayer se rompería. La fecha viaja en cada mensaje nuevo (`date_marker`)."""
+    return [{"type": "text", "text": PROMPT}]
+
+
+def date_marker(today: date) -> dict:
+    return {"type": "text", "text": f"[fecha de hoy: {WEEKDAYS[today.weekday()]} {today.isoformat()}]"}
 
 
 def repair_history(msgs: list[dict]) -> list[dict]:
@@ -67,14 +73,14 @@ def run_chat(llm: LLM, sessions: sessionmaker[Session], coach_sessions: sessionm
         if history and history[-1]["role"] == "user" and isinstance(history[-1]["content"], list) and not history[-1]["content"]:
             history.pop()
         first = not history
-        user_blocks = [{"type": "text", "text": user_text}] + (upload_blocks(cdb, uploads_dir, attachments) if attachments and uploads_dir else [])
+        user_blocks = [{"type": "text", "text": user_text}] + (upload_blocks(cdb, uploads_dir, attachments) if attachments and uploads_dir else []) + [date_marker(today)]
         _save(cdb, conversation_id, "user", user_blocks)
         if first or conv.title == "Nueva conversación":
             conv.title = (user_text.strip().replace("\n", " ")[:60] or "Nueva conversación")
             cdb.commit()
         messages = history + [{"role": "user", "content": user_blocks}]
         ctx = ToolCtx(db=db, cdb=cdb, today=today, uploads_dir=uploads_dir)
-        system = build_system(today)
+        system = build_system()
 
         for _ in range(MAX_ITERATIONS):
             turn = llm.run_turn(model=model_name(), system=system, messages=messages, tools=TOOLS, effort=effort,
