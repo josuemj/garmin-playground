@@ -5,7 +5,6 @@ import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSearchParams } from "react-router-dom";
 import { api, streamChat, uploadFile, type Attachment, type ChatMessage, type MsgAttachment } from "../api";
-import CoachTabs from "../components/coach/CoachTabs";
 
 const TOOL_LABEL: Record<string, string> = {
   get_athlete_snapshot: "Revisando tu capacidad", get_activities: "Buscando actividades", get_period_summary: "Resumiendo el periodo",
@@ -140,7 +139,6 @@ export default function CoachChat() {
 
   return (
     <>
-      <CoachTabs />
       <div className="chat-layout">
         <aside className="chat-side card">
           <button className="btn primary" style={{ width: "100%", justifyContent: "center" }} onClick={newChat}><Plus size={15} /> Nuevo chat</button>
