@@ -151,3 +151,25 @@ def test_rebuild_db_never_touches_coach_db(tmp_path, monkeypatch):
     with cs() as s:
         assert s.get(AthleteProfile, 1).notes == "no me borres"
     assert main_path.read_bytes()[:6] == b"SQLite"  # se recreó desde cero
+
+
+def test_activity_detail_zones_drift_and_power(tmp_path):
+    engine = make_engine("sqlite:///" + str(tmp_path / "d.db"))
+    Base.metadata.create_all(engine)
+    S = make_session_factory(engine)
+    from garmin_playground.coach.activity import activity_detail
+    with S() as s:
+        s.execute(insert(Activity), [act(1, "2026-11-10", "cycling", km=18, secs=1800, hr=140), act(2, "2026-11-20", "cycling", km=18, secs=1800, hr=140)])
+        # 1800 s a 10 m/s: primeros 900 s a 120 ppm (Z3 con FC máx 190 = 70-80%... 120/190=63% → Z2), luego 900 s a 160 ppm (84% → Z4)
+        s.execute(insert(Sample), [dict(activity_id=1, t=t, hr=120 if t < 900 else 160, speed=10.0, distance_m=10.0 * t, altitude=100.0, power=200.0) for t in range(1800)])
+        s.commit()
+    with S() as db:
+        d = activity_detail(db, 1, 190)
+        z = d["hr_zones"]["minutes"]
+        assert z["Z2"] == 15.0 and z["Z4"] == 15.0 and z["Z1"] == 0 and d["hr_zones"]["pct"]["Z2"] == 50
+        assert d["splits_note"] == "por 5 km" and len(d["splits"]) == 3 and d["splits"][0]["avg_hr"] == 120
+        assert d["hr_drift"]["hr_change_pct"] > 25 and d["hr_drift"]["efficiency_change_pct"] < -20  # misma velocidad con más FC
+        assert d["power"]["avg_w"] == 200 and d["power"]["variability_index"] == 1.0
+        assert [x["id"] for x in d["similar_previous"]] == []  # la 2 es posterior
+        assert activity_detail(db, 2, 190)["similar_previous"][0]["id"] == 1
+        assert activity_detail(db, 99, 190)["error"]

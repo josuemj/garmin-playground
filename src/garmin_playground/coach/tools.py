@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ..models import Activity, Weight
 from ..queries import UnknownGroup, apply_filters
 from ..stats import summarize
-from . import analytics, pace_zones
+from . import activity, analytics, pace_zones
 from .db import AthleteProfile, Upload
 from . import gpx as gpxlib
 from .predict import predict_race
@@ -46,6 +46,10 @@ TOOLS: list[dict] = [
     _tool("get_activities", "Lista actividades recientes con filtros (más nuevas primero). Úsala para ver sesiones concretas.",
           {**_FILTERS, "min_km": {"type": "number"}, "min_elev": {"type": "number", "description": "desnivel positivo mínimo (m)"},
            "q": {"type": "string", "description": "texto en nombre o lugar"}, "limit": {"type": "integer", "description": "máx. 40, por defecto 15"}}),
+    _tool("get_activity_detail", "Análisis fino de UNA actividad (usa el id de get_activities): minutos en cada zona de FC, parciales por km (o 5 km en bici), "
+          "deriva de FC entre la primera y la segunda mitad, potencia (media, normalizada, VI), vueltas y actividades parecidas anteriores para comparar. "
+          "Úsala SIEMPRE antes de valorar una sesión concreta; la media sola no basta.",
+          {"activity_id": {"type": "integer"}}, ["activity_id"]),
     _tool("get_period_summary", "Totales de un periodo (sesiones, km, desnivel, tiempo, ritmo/FC medios, desglose por tipo). Sirve para comparar semanas o meses.",
           {**_FILTERS}, ["date_from", "date_to"]),
     _tool("get_gym_sessions", "Últimos entrenos de gym con series y repeticiones por ejercicio. El reloj NO guarda el peso levantado.",
@@ -109,6 +113,8 @@ def execute(name: str, args: dict, ctx: ToolCtx) -> dict:
                               _date(args.get("date_to")), args.get("min_km"), None, args.get("min_elev"), None, args.get("q"))
             rows = ctx.db.scalars(q.order_by(Activity.start_time.desc()).limit(min(int(args.get("limit") or 15), 40))).all()
             return {"count": len(rows), "activities": [_row(a) for a in rows]}
+        if name == "get_activity_detail":
+            return activity.activity_detail(ctx.db, int(args["activity_id"]), _max_hr(ctx))
         if name == "get_period_summary":
             q = apply_filters(select(Activity), [args["type"]] if args.get("type") else None, args.get("group"), _date(args["date_from"]), _date(args["date_to"]))
             s = summarize(ctx.db.scalars(q).all())
