@@ -173,3 +173,41 @@ def test_activity_detail_zones_drift_and_power(tmp_path):
         assert [x["id"] for x in d["similar_previous"]] == []  # la 2 es posterior
         assert activity_detail(db, 2, 190)["similar_previous"][0]["id"] == 1
         assert activity_detail(db, 99, 190)["error"]
+
+
+class FakeGarmin:
+    def __init__(self, aid, day="2026-11-05", owned=True):
+        self.aid, self.day, self.owned, self.calls = aid, day, owned, []
+
+    def activity_details(self, aid):
+        from garmin_playground.client import GarminHTTPError
+        self.calls.append("details")
+        if not self.owned or aid != self.aid:
+            raise GarminHTTPError("404")
+        return {"activityId": aid, "summaryDTO": {"startTimeLocal": f"{self.day}T07:00:00.0"}}
+
+    def iter_activities(self, start, end):
+        self.calls.append("list")
+        yield {"activityId": self.aid, "activityName": "Ruta", "activityType": {"typeKey": "trail_running"}, "startTimeLocal": f"{self.day} 07:00:00",
+               "duration": 3600, "distance": 10000, "elevationGain": 500}
+
+    def download_fit(self, aid):
+        self.calls.append("fit")
+        return None  # sin FIT: se importa solo el resumen
+
+
+def test_import_activity_by_id(tmp_path):
+    from garmin_playground.coach.importer import import_activity
+    engine = make_engine("sqlite:///" + str(tmp_path / "i.db"))
+    Base.metadata.create_all(engine)
+    S = make_session_factory(engine)
+    store = Store(tmp_path / "data")
+    with S() as db:
+        c = FakeGarmin(777)
+        r = import_activity(db, store, c, 777)
+        assert r["imported"] and r["km"] == 10.0 and r["type"] == "trail_running" and c.calls == ["details", "list", "fit"]
+        assert 777 in store.known_ids() and (store.details / "777.json").exists()  # los archivos crudos quedan en data/
+        assert db.get(Activity, 777).elevation_gain_m == 500
+        c2 = FakeGarmin(777)
+        assert import_activity(db, store, c2, 777)["already_in_db"] and c2.calls == []  # no vuelve a llamar a Garmin
+        assert "no es de este atleta" in import_activity(db, store, FakeGarmin(5, owned=False), 5)["error"]

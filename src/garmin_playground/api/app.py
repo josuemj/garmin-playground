@@ -10,6 +10,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .. import config
+from ..coach.importer import import_activity
 from ..coach.db import make_coach_engine, make_coach_sessions, migrate_coach
 from .coach import build_router
 from ..db import fold, make_engine, make_session_factory, migrate
@@ -67,7 +68,13 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
 
     Db = Annotated[Session, Depends(get_session)]
 
-    app.include_router(build_router(sessions, coach_sessions, llm_factory, uploads_dir))
+    def importer(db: Session, activity_id: int) -> dict:
+        try:
+            return import_activity(db, store, client_factory(), activity_id)
+        except RuntimeError as e:  # p. ej. sin token de Garmin en .env
+            return {"error": f"no se pudo conectar con Garmin: {str(e)[:120]}"}
+
+    app.include_router(build_router(sessions, coach_sessions, llm_factory, uploads_dir, importer))
 
     @app.get("/api/health")
     def health(db: Db):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..client import GarminError
 from ..models import Activity, Weight
 from ..queries import UnknownGroup, apply_filters
 from ..stats import summarize
@@ -27,6 +29,7 @@ class ToolCtx:
     cdb: Session  # DB del coach
     today: date
     uploads_dir: Path | None = None
+    importer: Callable[[Session, int], dict] | None = None  # trae una actividad de Garmin por id
 
 
 def _tool(name: str, description: str, properties: dict | None = None, required: list[str] | None = None) -> dict:
@@ -49,6 +52,10 @@ TOOLS: list[dict] = [
     _tool("get_activity_detail", "Análisis fino de UNA actividad (usa el id de get_activities): minutos en cada zona de FC, parciales por km (o 5 km en bici), "
           "deriva de FC entre la primera y la segunda mitad, potencia (media, normalizada, VI), vueltas y actividades parecidas anteriores para comparar. "
           "Úsala SIEMPRE antes de valorar una sesión concreta; la media sola no basta.",
+          {"activity_id": {"type": "integer"}}, ["activity_id"]),
+    _tool("import_activity", "Trae de Garmin UNA actividad por su id (el número al final de un enlace connect.garmin.com/.../activity/<id>) y la guarda en la base. "
+          "Úsala solo si get_activity_detail dice que no existe en la base. Tarda ~15 s y solo funciona con actividades del propio atleta. "
+          "Después analízala con get_activity_detail.",
           {"activity_id": {"type": "integer"}}, ["activity_id"]),
     _tool("get_period_summary", "Totales de un periodo (sesiones, km, desnivel, tiempo, ritmo/FC medios, desglose por tipo). Sirve para comparar semanas o meses.",
           {**_FILTERS}, ["date_from", "date_to"]),
@@ -115,6 +122,10 @@ def execute(name: str, args: dict, ctx: ToolCtx) -> dict:
             return {"count": len(rows), "activities": [_row(a) for a in rows]}
         if name == "get_activity_detail":
             return activity.activity_detail(ctx.db, int(args["activity_id"]), _max_hr(ctx))
+        if name == "import_activity":
+            if ctx.importer is None:
+                return {"error": "importar desde Garmin no está disponible en este contexto"}
+            return ctx.importer(ctx.db, int(args["activity_id"]))
         if name == "get_period_summary":
             q = apply_filters(select(Activity), [args["type"]] if args.get("type") else None, args.get("group"), _date(args["date_from"]), _date(args["date_to"]))
             s = summarize(ctx.db.scalars(q).all())
@@ -170,6 +181,8 @@ def execute(name: str, args: dict, ctx: ToolCtx) -> dict:
         return {"error": str(e)}
     except UnknownGroup:
         return {"error": "grupo desconocido (usa running, cycling u other)"}
+    except GarminError as e:
+        return {"error": f"Garmin: {str(e)[:150]}"}
     except (KeyError, ValueError, TypeError) as e:
         return {"error": f"argumentos inválidos: {str(e)[:150]}"}
     return {"error": "sin implementar"}
