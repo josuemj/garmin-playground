@@ -61,7 +61,7 @@ def _save(cdb: Session, conversation_id: int, role: str, content: list, **extra)
 
 def run_chat(llm: LLM, sessions: sessionmaker[Session], coach_sessions: sessionmaker[Session], conversation_id: int,
              user_text: str, emit: Emit, today: date | None = None, effort: str = "medium",
-             attachments: list[str] | None = None, uploads_dir: Path | None = None) -> None:
+             attachments: list[str] | None = None, uploads_dir: Path | None = None, importer=None) -> None:
     """Procesa un mensaje del usuario hasta la respuesta final. Emite eventos para la UI y deja todo guardado."""
     today = today or date.today()
     with sessions() as db, coach_sessions() as cdb:
@@ -79,7 +79,7 @@ def run_chat(llm: LLM, sessions: sessionmaker[Session], coach_sessions: sessionm
             conv.title = (user_text.strip().replace("\n", " ")[:60] or "Nueva conversación")
             cdb.commit()
         messages = history + [{"role": "user", "content": user_blocks}]
-        ctx = ToolCtx(db=db, cdb=cdb, today=today, uploads_dir=uploads_dir)
+        ctx = ToolCtx(db=db, cdb=cdb, today=today, uploads_dir=uploads_dir, importer=importer)
         system = build_system()
 
         for _ in range(MAX_ITERATIONS):

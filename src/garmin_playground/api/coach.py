@@ -71,7 +71,8 @@ def profile_dict(p: AthleteProfile) -> dict:
     return {"max_hr": p.max_hr, "resting_hr": p.resting_hr, "notes": p.notes, "extra": p.extra or {}}
 
 
-def build_router(sessions: sessionmaker[Session], coach_sessions: sessionmaker[Session], llm_factory: Callable, uploads_dir: Path) -> APIRouter:
+def build_router(sessions: sessionmaker[Session], coach_sessions: sessionmaker[Session], llm_factory: Callable, uploads_dir: Path,
+                 importer: Callable | None = None) -> APIRouter:
     r = APIRouter(prefix="/api/coach")
     running: set[int] = set()  # conversaciones con una respuesta en curso
     lock = threading.Lock()
@@ -200,7 +201,7 @@ def build_router(sessions: sessionmaker[Session], coach_sessions: sessionmaker[S
 
         def worker():
             try:
-                run_chat(llm, sessions, coach_sessions, cid, body.message.strip() or "(adjunto sin comentario)", q.put, attachments=body.attachments, uploads_dir=uploads_dir)
+                run_chat(llm, sessions, coach_sessions, cid, body.message.strip() or "(adjunto sin comentario)", q.put, attachments=body.attachments, uploads_dir=uploads_dir, importer=importer)
             except Exception as e:  # noqa: BLE001 — se informa por el stream, sin secretos
                 q.put({"type": "error", "message": f"{type(e).__name__}: {str(e)[:200]}"})
             finally:
