@@ -387,7 +387,12 @@ tr.link { cursor: pointer; }
 /* el chat ocupa todo el ancho; solo queda la barra de navegación */
 main:has(.chat-layout) { padding: 0; }
 main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
-@media (max-width: 800px) { .chat-layout { grid-template-columns: 1fr; } .chat-side { display: none; } }
+.chat-layout.side-off { grid-template-columns: 1fr; }
+.chat-layout.side-off .chat-side { display: none; }
+@media (max-width: 800px) { .chat-layout, .chat-layout.side-off { grid-template-columns: 1fr; } .chat-side { position: absolute; z-index: 5; top: 65px; bottom: 0; left: 0; width: 280px; box-shadow: 12px 0 30px -12px rgba(5, 10, 30, 0.6); } .chat-layout.side-off .chat-side { display: none; } }
+.chat-bar { position: absolute; top: 10px; left: 14px; z-index: 2; display: flex; gap: 6px; }
+.conv-group + .conv-group { margin-top: 10px; }
+.conv-label { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; padding: 8px 10px 4px; }
 .chat-side { display: flex; flex-direction: column; gap: 12px; padding: 14px; min-height: 0; background: var(--card); border-right: 1px solid var(--line); }
 .conv-list { overflow-y: auto; overflow-x: hidden; display: grid; gap: 2px; align-content: start; flex: 1; margin: 0 -6px; padding: 0 6px; }
 .conv { display: flex; align-items: center; border-radius: 12px; transition: background-color 150ms ease; }
@@ -405,7 +410,7 @@ main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
 .thread { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; min-height: 100%; }
 .chat-empty { margin: auto; text-align: center; max-width: 560px; }
 .msg { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 16px; padding: 16px 20px; border-radius: var(--r-card); }
-.msg.user { background: var(--line-soft); }
+.msg.user { background: color-mix(in srgb, var(--blue) 9%, var(--card)); }
 .avatar { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 12px 0 12px 0; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; background: var(--blue-100); color: var(--blue-text); }
 .msg.assistant .avatar { background: var(--blue); color: #fff; }
 .msg-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
