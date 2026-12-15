@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Image as ImageIcon, Paperclip, Plus, Route, SendHorizontal, Trash2, X } from "lucide-react";
+import { Image as ImageIcon, Mountain, Paperclip, Plus, Route, SendHorizontal, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -36,13 +36,25 @@ function Files({ files }: { files?: MsgAttachment[] }) {
   );
 }
 
+function Row({ role, children }: { role: "user" | "assistant"; children: React.ReactNode }) {
+  return (
+    <div className={`msg ${role}`}>
+      <span className="avatar" aria-hidden>{role === "user" ? "TÚ" : <Mountain size={18} />}</span>
+      <div className="msg-body">
+        <div className="who">{role === "user" ? "Tú" : "Entrenador"}</div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function Bubble({ m }: { m: ChatMessage }) {
   return (
-    <div className={`msg ${m.role}`}>
+    <Row role={m.role}>
       {m.role === "assistant" && <ToolPills names={[...new Set(m.tools)]} />}
       {m.role === "user" && <Files files={m.attachments} />}
       {(m.role === "assistant" || m.text) && <div className="bubble">{m.role === "assistant" ? <div className="md"><Markdown remarkPlugins={[remarkGfm]}>{m.text}</Markdown></div> : m.text}</div>}
-    </div>
+    </Row>
   );
 }
 
@@ -165,28 +177,30 @@ export default function CoachChat() {
           onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) attach(e.dataTransfer.files); }}>
           {drag && <div className="drop-hint">Suelta tu GPX o imagen aquí</div>}
           <div className="chat-scroll">
-            {empty && (
-              <div className="chat-empty">
-                <h2 className="h1" style={{ fontSize: 30 }}>¿Qué entrenamos?</h2>
-                <p className="muted">Conozco tu historial, tu FC y tu capacidad. Pregúntame o pídeme un plan.</p>
-                <div className="chips" style={{ justifyContent: "center", marginTop: 18 }}>
-                  {STARTERS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}
+            <div className="thread">
+              {empty && (
+                <div className="chat-empty">
+                  <h2 className="h1" style={{ fontSize: 30 }}>¿Qué entrenamos?</h2>
+                  <p className="muted">Conozco tu historial, tu FC y tu capacidad. Pregúntame o pídeme un plan.</p>
+                  <div className="chips" style={{ justifyContent: "center", marginTop: 18 }}>
+                    {STARTERS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}
+                  </div>
                 </div>
-              </div>
-            )}
-            {history.map((m) => <Bubble key={m.id} m={m} />)}
-            {pending && (
-              <>
-                <div className="msg user"><Files files={pending.files} />{pending.user && <div className="bubble">{pending.user}</div>}</div>
-                <div className="msg assistant">
-                  <ToolPills names={pending.tools.map((t) => t.name)} />
-                  {pending.text ? <div className="bubble"><div className="md"><Markdown remarkPlugins={[remarkGfm]}>{pending.text}</Markdown></div></div>
-                    : !pending.error && <div className="bubble typing" aria-label="Escribiendo"><i /><i /><i /></div>}
-                  {pending.error && <div className="error" style={{ marginTop: 8 }}>{pending.error}</div>}
-                </div>
-              </>
-            )}
-            <div ref={bottom} />
+              )}
+              {history.map((m) => <Bubble key={m.id} m={m} />)}
+              {pending && (
+                <>
+                  <Row role="user"><Files files={pending.files} />{pending.user && <div className="bubble">{pending.user}</div>}</Row>
+                  <Row role="assistant">
+                    <ToolPills names={pending.tools.map((t) => t.name)} />
+                    {pending.text ? <div className="bubble"><div className="md"><Markdown remarkPlugins={[remarkGfm]}>{pending.text}</Markdown></div></div>
+                      : !pending.error && <div className="bubble typing" aria-label="Escribiendo"><i /><i /><i /></div>}
+                    {pending.error && <div className="error" style={{ marginTop: 8 }}>{pending.error}</div>}
+                  </Row>
+                </>
+              )}
+              <div ref={bottom} />
+            </div>
           </div>
           {(files.length > 0 || uploading > 0 || fileError) && (
             <div className="attached">
