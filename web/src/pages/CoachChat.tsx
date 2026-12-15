@@ -140,7 +140,7 @@ export default function CoachChat() {
   return (
     <>
       <div className="chat-layout">
-        <aside className="chat-side card">
+        <aside className="chat-side">
           <button className="btn primary" style={{ width: "100%", justifyContent: "center" }} onClick={newChat}><Plus size={15} /> Nuevo chat</button>
           <div className="conv-list">
             {convs.data?.map((c) => (
@@ -159,7 +159,7 @@ export default function CoachChat() {
           </div>
         </aside>
 
-        <section className={`chat-main card${drag ? " dragging" : ""}`}
+        <section className={`chat-main${drag ? " dragging" : ""}`}
           onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
           onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
           onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) attach(e.dataTransfer.files); }}>
