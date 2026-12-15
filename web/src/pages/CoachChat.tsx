@@ -202,6 +202,7 @@ export default function CoachChat() {
               <div ref={bottom} />
             </div>
           </div>
+          <div className="composer-wrap">
           {(files.length > 0 || uploading > 0 || fileError) && (
             <div className="attached">
               {files.map((f) => (
@@ -221,6 +222,8 @@ export default function CoachChat() {
               onPaste={(e) => { const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/")); if (imgs.length) { e.preventDefault(); attach(imgs); } }} />
             <button className="btn primary send" type="submit" disabled={running || uploading > 0 || (!text.trim() && !files.length)} aria-label="Enviar"><SendHorizontal size={17} /></button>
           </form>
+          <p className="chat-hint">El entrenador puede equivocarse. Verifica lo importante y consulta a un profesional ante dolor o síntomas.</p>
+          </div>
         </section>
       </div>
     </>
