@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Image as ImageIcon, Mountain, Paperclip, PanelLeft, Plus, Route, SendHorizontal, SquarePen, Trash2, X } from "lucide-react";
+import { Mountain, Paperclip, PanelLeft, Plus, Route, SendHorizontal, SquarePen, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -217,26 +217,35 @@ export default function CoachChat() {
             </div>
           </div>
           <div className="composer-wrap">
-          {(files.length > 0 || uploading > 0 || fileError) && (
-            <div className="attached">
-              {files.map((f) => (
-                <span key={f.id} className="file-chip">{f.kind === "gpx" ? <Route size={14} /> : <ImageIcon size={14} />}{f.name}
-                  {f.kind === "gpx" && f.meta.distance_km ? <small>{String(f.meta.distance_km)} km</small> : null}
-                  <button type="button" onClick={() => setFiles((cur) => cur.filter((x) => x.id !== f.id))} aria-label={`Quitar ${f.name}`}><X size={13} /></button></span>
-              ))}
-              {uploading > 0 && <span className="file-chip busy"><span className="spin" aria-hidden /> subiendo…</span>}
-              {fileError && <span className="file-err">{fileError}</span>}
-            </div>
-          )}
-          <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-            <input ref={picker} type="file" accept=".gpx,image/*" multiple hidden onChange={(e) => { if (e.target.files) attach(e.target.files); e.target.value = ""; }} />
-            <button type="button" className="icon-btn attach" onClick={() => picker.current?.click()} aria-label="Adjuntar GPX o imagen" title="Adjuntar GPX o imagen"><Paperclip size={18} /></button>
-            <textarea ref={box} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Escríbele a tu entrenador…" aria-label="Mensaje"
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
-              onPaste={(e) => { const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/")); if (imgs.length) { e.preventDefault(); attach(imgs); } }} />
-            <button className="btn primary send" type="submit" disabled={running || uploading > 0 || (!text.trim() && !files.length)} aria-label="Enviar"><SendHorizontal size={17} /></button>
-          </form>
-          <p className="chat-hint">El entrenador puede equivocarse. Verifica lo importante y consulta a un profesional ante dolor o síntomas.</p>
+            <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+              {(files.length > 0 || uploading > 0 || fileError) && (
+                <div className="attached" role="list" aria-label="Archivos adjuntos">
+                  {files.map((f) => (
+                    <div key={f.id} role="listitem" className="att-card">
+                      {f.kind === "image"
+                        ? <img className="att-thumb" src={`/api/coach/uploads/${f.id}/file`} alt="" />
+                        : <span className="att-thumb"><Route size={20} /></span>}
+                      <span className="att-text">
+                        <b title={f.name}>{f.name}</b>
+                        <small>{f.kind === "gpx" ? (f.meta.distance_km ? `GPX · ${String(f.meta.distance_km)} km` : "GPX") : "Imagen"}</small>
+                      </span>
+                      <button type="button" className="att-x" onClick={() => setFiles((cur) => cur.filter((x) => x.id !== f.id))} aria-label={`Quitar ${f.name}`}><X size={13} /></button>
+                    </div>
+                  ))}
+                  {uploading > 0 && <div className="att-card busy"><span className="spin" aria-hidden /> subiendo…</div>}
+                  {fileError && <span className="file-err">{fileError}</span>}
+                </div>
+              )}
+              <input ref={picker} type="file" accept=".gpx,image/*" multiple hidden onChange={(e) => { if (e.target.files) attach(e.target.files); e.target.value = ""; }} />
+              <textarea ref={box} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Escríbele a tu entrenador…" aria-label="Mensaje"
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
+                onPaste={(e) => { const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/")); if (imgs.length) { e.preventDefault(); attach(imgs); } }} />
+              <div className="composer-tools">
+                <button type="button" className="icon-btn attach" onClick={() => picker.current?.click()} aria-label="Adjuntar GPX o imagen" title="Adjuntar GPX o imagen"><Paperclip size={18} /></button>
+                <button className="btn primary send" type="submit" disabled={running || uploading > 0 || (!text.trim() && !files.length)} aria-label="Enviar"><SendHorizontal size={17} /></button>
+              </div>
+            </form>
+            <p className="chat-hint">El entrenador puede equivocarse. Verifica lo importante y consulta a un profesional ante dolor o síntomas.</p>
           </div>
         </section>
       </div>
