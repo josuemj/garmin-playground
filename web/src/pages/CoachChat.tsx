@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Image as ImageIcon, Paperclip, Plus, Route, SendHorizontal, Trash2, X } from "lucide-react";
+import { Image as ImageIcon, Mountain, Paperclip, PanelLeft, Plus, Route, SendHorizontal, SquarePen, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSearchParams } from "react-router-dom";
+import { groupConversations } from "../chatGroups";
 import { api, streamChat, uploadFile, type Attachment, type ChatMessage, type MsgAttachment } from "../api";
 
 const TOOL_LABEL: Record<string, string> = {
@@ -36,13 +37,25 @@ function Files({ files }: { files?: MsgAttachment[] }) {
   );
 }
 
+function Row({ role, children }: { role: "user" | "assistant"; children: React.ReactNode }) {
+  return (
+    <div className={`msg ${role}`}>
+      <span className="avatar" aria-hidden>{role === "user" ? "TÚ" : <Mountain size={18} />}</span>
+      <div className="msg-body">
+        <div className="who">{role === "user" ? "Tú" : "Entrenador"}</div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function Bubble({ m }: { m: ChatMessage }) {
   return (
-    <div className={`msg ${m.role}`}>
+    <Row role={m.role}>
       {m.role === "assistant" && <ToolPills names={[...new Set(m.tools)]} />}
       {m.role === "user" && <Files files={m.attachments} />}
       {(m.role === "assistant" || m.text) && <div className="bubble">{m.role === "assistant" ? <div className="md"><Markdown remarkPlugins={[remarkGfm]}>{m.text}</Markdown></div> : m.text}</div>}
-    </div>
+    </Row>
   );
 }
 
@@ -59,6 +72,10 @@ export default function CoachChat() {
   const [uploading, setUploading] = useState(0);
   const [fileError, setFileError] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
+  const [side, setSide] = useState(() => {
+    try { return localStorage.getItem("chat-side") !== "0" && innerWidth > 800; } catch { return innerWidth > 800; }
+  });
+  const toggleSide = () => setSide((v) => { try { localStorage.setItem("chat-side", v ? "0" : "1"); } catch { /* sin almacenamiento */ } return !v; });
   const picker = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -139,55 +156,67 @@ export default function CoachChat() {
 
   return (
     <>
-      <div className="chat-layout">
-        <aside className="chat-side card">
+      <div className={`chat-layout${side ? "" : " side-off"}`}>
+        <aside className="chat-side">
           <button className="btn primary" style={{ width: "100%", justifyContent: "center" }} onClick={newChat}><Plus size={15} /> Nuevo chat</button>
           <div className="conv-list">
-            {convs.data?.map((c) => (
-              <div key={c.id} className={`conv${c.id === cid ? " active" : ""}`}>
-                {renaming === c.id ? (
-                  <input autoFocus defaultValue={c.title} className="conv-edit" onBlur={(e) => rename(c.id, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") rename(c.id, e.currentTarget.value); if (e.key === "Escape") setRenaming(null); }} aria-label="Nuevo título" />
-                ) : (
-                  <button className="conv-title" onClick={() => setSp({ c: String(c.id) })} onDoubleClick={() => setRenaming(c.id)} title="Doble clic para renombrar">{c.title}</button>
-                )}
-                {confirmDel === c.id
-                  ? <button className="conv-del confirm" onClick={() => remove(c.id)}>¿Borrar?</button>
-                  : <button className="conv-del" onClick={() => setConfirmDel(c.id)} aria-label={`Borrar ${c.title}`}><Trash2 size={14} /></button>}
-              </div>
+            {groupConversations(convs.data ?? []).map((g) => (
+              <section key={g.label} className="conv-group">
+                <h3 className="conv-label">{g.label}</h3>
+                {g.items.map((c) => (
+                  <div key={c.id} className={`conv${c.id === cid ? " active" : ""}`}>
+                    {renaming === c.id ? (
+                      <input autoFocus defaultValue={c.title} className="conv-edit" onBlur={(e) => rename(c.id, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") rename(c.id, e.currentTarget.value); if (e.key === "Escape") setRenaming(null); }} aria-label="Nuevo título" />
+                    ) : (
+                      <button className="conv-title" onClick={() => setSp({ c: String(c.id) })} onDoubleClick={() => setRenaming(c.id)} title="Doble clic para renombrar">{c.title}</button>
+                    )}
+                    {confirmDel === c.id
+                      ? <button className="conv-del confirm" onClick={() => remove(c.id)}>¿Borrar?</button>
+                      : <button className="conv-del" onClick={() => setConfirmDel(c.id)} aria-label={`Borrar ${c.title}`}><Trash2 size={14} /></button>}
+                  </div>
+                ))}
+              </section>
             ))}
             {convs.data?.length === 0 && <p className="muted" style={{ fontSize: 13, padding: 8 }}>Aún no hay conversaciones.</p>}
           </div>
         </aside>
 
-        <section className={`chat-main card${drag ? " dragging" : ""}`}
+        <section className={`chat-main${drag ? " dragging" : ""}`}
           onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
           onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
           onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) attach(e.dataTransfer.files); }}>
+          <div className="chat-bar">
+            <button type="button" className="icon-btn" onClick={toggleSide} aria-label={side ? "Ocultar conversaciones" : "Mostrar conversaciones"} aria-pressed={side} title={side ? "Ocultar conversaciones" : "Mostrar conversaciones"}><PanelLeft size={18} /></button>
+            {!side && <button type="button" className="icon-btn" onClick={newChat} aria-label="Nuevo chat" title="Nuevo chat"><SquarePen size={18} /></button>}
+          </div>
           {drag && <div className="drop-hint">Suelta tu GPX o imagen aquí</div>}
           <div className="chat-scroll">
-            {empty && (
-              <div className="chat-empty">
-                <h2 className="h1" style={{ fontSize: 30 }}>¿Qué entrenamos?</h2>
-                <p className="muted">Conozco tu historial, tu FC y tu capacidad. Pregúntame o pídeme un plan.</p>
-                <div className="chips" style={{ justifyContent: "center", marginTop: 18 }}>
-                  {STARTERS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}
+            <div className="thread">
+              {empty && (
+                <div className="chat-empty">
+                  <h2 className="h1" style={{ fontSize: 30 }}>¿Qué entrenamos?</h2>
+                  <p className="muted">Conozco tu historial, tu FC y tu capacidad. Pregúntame o pídeme un plan.</p>
+                  <div className="chips" style={{ justifyContent: "center", marginTop: 18 }}>
+                    {STARTERS.map((s) => <button key={s} className="chip" onClick={() => send(s)}>{s}</button>)}
+                  </div>
                 </div>
-              </div>
-            )}
-            {history.map((m) => <Bubble key={m.id} m={m} />)}
-            {pending && (
-              <>
-                <div className="msg user"><Files files={pending.files} />{pending.user && <div className="bubble">{pending.user}</div>}</div>
-                <div className="msg assistant">
-                  <ToolPills names={pending.tools.map((t) => t.name)} />
-                  {pending.text ? <div className="bubble"><div className="md"><Markdown remarkPlugins={[remarkGfm]}>{pending.text}</Markdown></div></div>
-                    : !pending.error && <div className="bubble typing" aria-label="Escribiendo"><i /><i /><i /></div>}
-                  {pending.error && <div className="error" style={{ marginTop: 8 }}>{pending.error}</div>}
-                </div>
-              </>
-            )}
-            <div ref={bottom} />
+              )}
+              {history.map((m) => <Bubble key={m.id} m={m} />)}
+              {pending && (
+                <>
+                  <Row role="user"><Files files={pending.files} />{pending.user && <div className="bubble">{pending.user}</div>}</Row>
+                  <Row role="assistant">
+                    <ToolPills names={pending.tools.map((t) => t.name)} />
+                    {pending.text ? <div className="bubble"><div className="md"><Markdown remarkPlugins={[remarkGfm]}>{pending.text}</Markdown></div></div>
+                      : !pending.error && <div className="bubble typing" aria-label="Escribiendo"><i /><i /><i /></div>}
+                    {pending.error && <div className="error" style={{ marginTop: 8 }}>{pending.error}</div>}
+                  </Row>
+                </>
+              )}
+              <div ref={bottom} />
+            </div>
           </div>
+          <div className="composer-wrap">
           {(files.length > 0 || uploading > 0 || fileError) && (
             <div className="attached">
               {files.map((f) => (
@@ -207,6 +236,8 @@ export default function CoachChat() {
               onPaste={(e) => { const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/")); if (imgs.length) { e.preventDefault(); attach(imgs); } }} />
             <button className="btn primary send" type="submit" disabled={running || uploading > 0 || (!text.trim() && !files.length)} aria-label="Enviar"><SendHorizontal size={17} /></button>
           </form>
+          <p className="chat-hint">El entrenador puede equivocarse. Verifica lo importante y consulta a un profesional ante dolor o síntomas.</p>
+          </div>
         </section>
       </div>
     </>
