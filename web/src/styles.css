@@ -432,7 +432,7 @@ main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
 /* expandido: la caja sube hasta arriba, con margen, sin tapar la barra de navegación */
 .composer-wrap.big { position: absolute; inset: 0; z-index: 4; max-width: none; margin: 0; display: flex; flex-direction: column; padding: 16px max(24px, calc((100% - 960px) / 2)) 14px; background: var(--bg); }
 .composer-wrap.big .composer { flex: 1; min-height: 0; }
-.composer-wrap.big .composer textarea { align-self: stretch; max-height: none; min-height: 0; overflow-y: auto; }
+.composer-wrap.big .composer textarea { height: auto !important; align-self: stretch; max-height: none; min-height: 0; overflow-y: auto; }
 /* Una línea: clip | texto | expandir | enviar. Con adjuntos: la franja sube y expandir queda sobre enviar.
    Varias líneas: el texto baja, y la columna derecha (expandir arriba, enviar abajo) conserva su ancho. */
 .composer { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "clip text exp send"; }

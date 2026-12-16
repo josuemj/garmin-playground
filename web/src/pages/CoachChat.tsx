@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Maximize2, Minimize2, Mountain, Paperclip, PanelLeft, Plus, Route, SendHorizontal, SquarePen, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSearchParams } from "react-router-dom";
@@ -79,6 +80,9 @@ export default function CoachChat() {
   const [big, setBig] = useState(false);
   const [multi, setMulti] = useState(false);
   const hasAtt = files.length > 0 || uploading > 0 || !!fileError;
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const anim = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -104,6 +108,31 @@ export default function CoachChat() {
     if (big || text.includes("\n") || t.scrollHeight > lh * 1.6 + 12) setMulti(true);
     else if (text.length < 24) setMulti(false);
   }, [text, big, hasAtt]);
+
+  // Expandir/contraer: la caja ya está en su tamaño final y un clip-path la revela (rápido, solo compositor)
+  function toggleBig() {
+    const main = mainRef.current, wrap = wrapRef.current;
+    if (!main || !wrap || anim.current) return;
+    const m = main.getBoundingClientRect();
+    const inset = (r: DOMRect) => `inset(${r.top - m.top}px ${m.right - r.right}px 0 ${r.left - m.left}px)`;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timing = { easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", fill: "forwards" as const };
+    if (!big) {
+      const from = inset(wrap.getBoundingClientRect());
+      flushSync(() => setBig(true));
+      if (!reduce) wrap.animate({ clipPath: [from, "inset(0px 0px 0px 0px)"] }, { ...timing, duration: 220 }).onfinish = (e) => (e.target as Animation).cancel();
+    } else if (reduce) {
+      setBig(false);
+    } else {
+      flushSync(() => setBig(false)); // mide dónde quedará la caja pequeña y vuelve, sin pintar entre medias
+      const to = inset(wrap.getBoundingClientRect());
+      flushSync(() => setBig(true));
+      anim.current = true;
+      const a = wrap.animate({ clipPath: ["inset(0px 0px 0px 0px)", to] }, { ...timing, duration: 180 });
+      a.onfinish = () => { flushSync(() => setBig(false)); a.cancel(); anim.current = false; };
+    }
+    box.current?.focus();
+  }
 
   async function newChat() {
     const c = await api.createConversation();
@@ -195,7 +224,7 @@ export default function CoachChat() {
           </div>
         </aside>
 
-        <section className={`chat-main${drag ? " dragging" : ""}`}
+        <section ref={mainRef} className={`chat-main${drag ? " dragging" : ""}`}
           onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDrag(true); } }}
           onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }}
           onDrop={(e) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) attach(e.dataTransfer.files); }}>
@@ -230,7 +259,7 @@ export default function CoachChat() {
               <div ref={bottom} />
             </div>
           </div>
-          <div className={`composer-wrap${big ? " big" : ""}`}>
+          <div ref={wrapRef} className={`composer-wrap${big ? " big" : ""}`}>
             <form className={`composer${multi ? " multi" : ""}${hasAtt ? " has-att" : ""}`} onSubmit={(e) => { e.preventDefault(); send(text); }}>
               {(files.length > 0 || uploading > 0 || fileError) && (
                 <div className="attached" role="list" aria-label="Archivos adjuntos">
@@ -250,10 +279,10 @@ export default function CoachChat() {
                   {fileError && <span className="file-err">{fileError}</span>}
                 </div>
               )}
-              <button type="button" className="composer-expand" onClick={() => { setBig((v) => !v); box.current?.focus(); }} aria-label={big ? "Contraer" : "Expandir"} aria-pressed={big} title={big ? "Contraer (Esc)" : "Expandir"}>{big ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
+              <button type="button" className="composer-expand" onClick={toggleBig} aria-label={big ? "Contraer" : "Expandir"} aria-pressed={big} title={big ? "Contraer (Esc)" : "Expandir"}>{big ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
               <input ref={picker} type="file" accept=".gpx,image/*" multiple hidden onChange={(e) => { if (e.target.files) attach(e.target.files); e.target.value = ""; }} />
               <textarea ref={box} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Escríbele a tu entrenador…" aria-label="Mensaje"
-                onKeyDown={(e) => { if (e.key === "Escape" && big) { setBig(false); return; } if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
+                onKeyDown={(e) => { if (e.key === "Escape" && big) { toggleBig(); return; } if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
                 onPaste={(e) => { const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/")); if (imgs.length) { e.preventDefault(); attach(imgs); } }} />
               <button type="button" className="icon-btn attach" onClick={() => picker.current?.click()} aria-label="Adjuntar GPX o imagen" title="Adjuntar GPX o imagen"><Paperclip size={18} /></button>
               <button className="btn primary send" type="submit" disabled={running || uploading > 0 || (!text.trim() && !files.length)} aria-label="Enviar"><SendHorizontal size={17} /></button>
