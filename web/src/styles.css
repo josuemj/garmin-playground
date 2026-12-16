@@ -424,11 +424,30 @@ main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
 .typing i:nth-child(2) { animation-delay: 150ms; } .typing i:nth-child(3) { animation-delay: 300ms; }
 @keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
 .composer-wrap { max-width: 1008px; width: 100%; margin: 0 auto; padding: 0 24px 14px; }
-.composer { display: flex; gap: 10px; align-items: flex-end; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); box-shadow: 0 10px 30px -18px rgba(5, 10, 30, 0.6); transition: border-color 150ms ease, box-shadow 150ms ease; }
+.composer { position: relative; display: grid; align-items: center; gap: 6px 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); box-shadow: 0 10px 30px -18px rgba(5, 10, 30, 0.6); transition: border-color 150ms ease, box-shadow 150ms ease; }
 .composer:focus-within { border-color: var(--blue); box-shadow: var(--focus); }
-.composer textarea { flex: 1; resize: none; background: transparent; border: 0; border-radius: 0; padding: 11px 6px; font: inherit; font-size: 15px; color: var(--ink); line-height: 1.45; max-height: 180px; }
+.composer textarea { width: 100%; resize: none; background: transparent; border: 0; border-radius: 0; padding: 6px 6px; font: inherit; font-size: 15px; color: var(--ink); line-height: 1.5; max-height: 180px; }
+.composer-expand { grid-area: exp; justify-self: center; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 9px 0 9px 0; border: 0; background: transparent; color: var(--muted); cursor: pointer; transition: color 150ms ease, background-color 150ms ease; }
+.composer-expand:hover, .composer-expand:focus-visible { color: var(--ink); background: var(--line-soft); }
+/* expandido: la caja sube hasta arriba, con margen, sin tapar la barra de navegación */
+.composer-wrap.big { position: absolute; inset: 0; z-index: 4; max-width: none; margin: 0; display: flex; flex-direction: column; padding: 16px max(24px, calc((100% - 960px) / 2)) 14px; background: var(--bg); }
+.composer-wrap.big .composer { flex: 1; min-height: 0; }
+.composer-wrap.big .composer textarea { height: auto !important; align-self: stretch; max-height: none; min-height: 0; overflow-y: auto; }
+/* Una línea: clip | texto | expandir | enviar. Con adjuntos: la franja sube y expandir queda sobre enviar.
+   Varias líneas: el texto baja, y la columna derecha (expandir arriba, enviar abajo) conserva su ancho. */
+.composer { grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "clip text exp send"; }
+.composer.has-att { grid-template-columns: auto minmax(0, 1fr) 44px; grid-template-areas: "strip strip exp" "clip text send"; }
+.composer.multi { grid-template-columns: auto minmax(0, 1fr) 44px; grid-template-areas: "text text exp" "clip . send"; align-items: start; }
+.composer.multi.has-att { grid-template-areas: "strip strip exp" "text text ." "clip . send"; }
+.composer.multi .attach, .composer.multi .send { align-self: end; }
+.composer .attached { grid-area: strip; }
+.composer textarea { grid-area: text; }
+.composer .attach { grid-area: clip; }
+.composer .send { grid-area: send; }
+.composer-wrap.big .composer { grid-template-rows: 1fr auto; }
+.composer-wrap.big .composer.has-att { grid-template-rows: auto 1fr auto; }
 .chat-hint { margin: 10px 0 0; text-align: center; font-size: 12px; color: var(--meta); }
-.composer textarea:focus-visible { outline: none; }
+.composer textarea:focus, .composer textarea:focus-visible { outline: none; box-shadow: none; }
 .composer textarea::placeholder { color: var(--meta); }
 .btn.send { padding: 0; width: 44px; height: 44px; justify-content: center; border-radius: 14px 0 14px 0; flex: none; }
 /* markdown del entrenador */
@@ -449,7 +468,16 @@ main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
 .file-chip.busy { color: var(--muted); background: var(--line-soft); }
 .file-thumb { display: block; width: 110px; height: 80px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
 .file-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.attached { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 10px; align-items: center; }
+.attached { min-width: 0; display: flex; gap: 10px; align-items: stretch; overflow-x: auto; padding: 0 0 6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior-x: contain; }
+.att-card { position: relative; flex: none; display: flex; align-items: center; gap: 10px; max-width: 250px; padding: 8px 14px 8px 8px; border-radius: 14px 0 14px 0; background: var(--line-soft); }
+.att-card.busy { color: var(--muted); font-size: 13px; padding: 8px 16px; }
+.att-thumb { width: 48px; height: 48px; flex: none; border-radius: 10px 0 10px 0; object-fit: cover; display: grid; place-items: center; background: var(--blue-100); color: var(--blue-text); }
+.att-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.att-text b { font-size: 13.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-text small { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.att-x { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink-2); cursor: pointer; opacity: 0; transition: opacity 150ms ease; }
+.att-card:hover .att-x, .att-x:focus-visible { opacity: 1; }
+@media (hover: none) { .att-x { opacity: 1; } }
 .file-err { color: var(--down); font-size: 12.5px; }
 .icon-btn.attach { flex: none; width: 44px; height: 44px; }
 .chat-main { position: relative; }
