@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Mountain, Paperclip, PanelLeft, Plus, Route, SendHorizontal, SquarePen, Trash2, X } from "lucide-react";
+import { Maximize2, Minimize2, Mountain, Paperclip, PanelLeft, Plus, Route, SendHorizontal, SquarePen, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -76,6 +76,7 @@ export default function CoachChat() {
     try { return localStorage.getItem("chat-side") !== "0" && innerWidth > 800; } catch { return innerWidth > 800; }
   });
   const toggleSide = () => setSide((v) => { try { localStorage.setItem("chat-side", v ? "0" : "1"); } catch { /* sin almacenamiento */ } return !v; });
+  const [big, setBig] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -90,7 +91,9 @@ export default function CoachChat() {
   const running = !!pending || !!msgs.data?.running;
 
   useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [msgs.data?.messages.length, pending?.text, pending?.tools.length]);
-  useEffect(() => { if (box.current) { box.current.style.height = "auto"; box.current.style.height = Math.min(box.current.scrollHeight, 180) + "px"; } }, [text]);
+  useEffect(() => { // expandido, el textarea llena la caja por CSS
+    if (box.current) { box.current.style.height = big ? "" : "auto"; if (!big) box.current.style.height = Math.min(box.current.scrollHeight, 180) + "px"; }
+  }, [text, big]);
 
   async function newChat() {
     const c = await api.createConversation();
@@ -117,6 +120,7 @@ export default function CoachChat() {
     if (id == null) { const c = await api.createConversation(); id = c.id; setSp({ c: String(id) }, { replace: true }); }
     setText("");
     setFiles([]);
+    setBig(false);
     setPending({ user: msg, files: sent.map((a) => ({ kind: a.kind === "gpx" ? "gpx" : "imagen", id: a.id, name: a.name })), text: "", tools: [] });
     try {
       await streamChat(id, msg, (e) => {
@@ -216,7 +220,7 @@ export default function CoachChat() {
               <div ref={bottom} />
             </div>
           </div>
-          <div className="composer-wrap">
+          <div className={`composer-wrap${big ? " big" : ""}`}>
             <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text); }}>
               {(files.length > 0 || uploading > 0 || fileError) && (
                 <div className="attached" role="list" aria-label="Archivos adjuntos">
@@ -236,9 +240,10 @@ export default function CoachChat() {
                   {fileError && <span className="file-err">{fileError}</span>}
                 </div>
               )}
+              <button type="button" className="composer-expand" onClick={() => { setBig((v) => !v); box.current?.focus(); }} aria-label={big ? "Contraer" : "Expandir"} aria-pressed={big} title={big ? "Contraer (Esc)" : "Expandir"}>{big ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
               <input ref={picker} type="file" accept=".gpx,image/*" multiple hidden onChange={(e) => { if (e.target.files) attach(e.target.files); e.target.value = ""; }} />
               <textarea ref={box} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Escríbele a tu entrenador…" aria-label="Mensaje"
-                onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
+                onKeyDown={(e) => { if (e.key === "Escape" && big) { setBig(false); return; } if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
                 onPaste={(e) => { const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/")); if (imgs.length) { e.preventDefault(); attach(imgs); } }} />
               <div className="composer-tools">
                 <button type="button" className="icon-btn attach" onClick={() => picker.current?.click()} aria-label="Adjuntar GPX o imagen" title="Adjuntar GPX o imagen"><Paperclip size={18} /></button>
