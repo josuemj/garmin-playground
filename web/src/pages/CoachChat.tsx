@@ -77,6 +77,8 @@ export default function CoachChat() {
   });
   const toggleSide = () => setSide((v) => { try { localStorage.setItem("chat-side", v ? "0" : "1"); } catch { /* sin almacenamiento */ } return !v; });
   const [big, setBig] = useState(false);
+  const [multi, setMulti] = useState(false);
+  const hasAtt = files.length > 0 || uploading > 0 || !!fileError;
   const picker = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -91,9 +93,17 @@ export default function CoachChat() {
   const running = !!pending || !!msgs.data?.running;
 
   useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [msgs.data?.messages.length, pending?.text, pending?.tools.length]);
-  useEffect(() => { // expandido, el textarea llena la caja por CSS
-    if (box.current) { box.current.style.height = big ? "" : "auto"; if (!big) box.current.style.height = Math.min(box.current.scrollHeight, 180) + "px"; }
-  }, [text, big]);
+  useEffect(() => {
+    const t = box.current;
+    if (!t) return;
+    t.style.height = big ? "" : "auto";
+    if (!big) t.style.height = Math.min(t.scrollHeight, 180) + "px";
+    // una línea: el texto va en la fila de los botones; al desbordar (o con salto de línea) pasa a la caja de varias líneas.
+    // Vuelve a una línea solo con el texto casi vacío, para no oscilar entre los dos anchos.
+    const lh = parseFloat(getComputedStyle(t).lineHeight) || 22;
+    if (big || text.includes("\n") || t.scrollHeight > lh * 1.6 + 12) setMulti(true);
+    else if (text.length < 24) setMulti(false);
+  }, [text, big, hasAtt]);
 
   async function newChat() {
     const c = await api.createConversation();
@@ -221,7 +231,7 @@ export default function CoachChat() {
             </div>
           </div>
           <div className={`composer-wrap${big ? " big" : ""}`}>
-            <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+            <form className={`composer${multi ? " multi" : ""}${hasAtt ? " has-att" : ""}`} onSubmit={(e) => { e.preventDefault(); send(text); }}>
               {(files.length > 0 || uploading > 0 || fileError) && (
                 <div className="attached" role="list" aria-label="Archivos adjuntos">
                   {files.map((f) => (
@@ -245,10 +255,8 @@ export default function CoachChat() {
               <textarea ref={box} rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder="Escríbele a tu entrenador…" aria-label="Mensaje"
                 onKeyDown={(e) => { if (e.key === "Escape" && big) { setBig(false); return; } if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }}
                 onPaste={(e) => { const imgs = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/")); if (imgs.length) { e.preventDefault(); attach(imgs); } }} />
-              <div className="composer-tools">
-                <button type="button" className="icon-btn attach" onClick={() => picker.current?.click()} aria-label="Adjuntar GPX o imagen" title="Adjuntar GPX o imagen"><Paperclip size={18} /></button>
-                <button className="btn primary send" type="submit" disabled={running || uploading > 0 || (!text.trim() && !files.length)} aria-label="Enviar"><SendHorizontal size={17} /></button>
-              </div>
+              <button type="button" className="icon-btn attach" onClick={() => picker.current?.click()} aria-label="Adjuntar GPX o imagen" title="Adjuntar GPX o imagen"><Paperclip size={18} /></button>
+              <button className="btn primary send" type="submit" disabled={running || uploading > 0 || (!text.trim() && !files.length)} aria-label="Enviar"><SendHorizontal size={17} /></button>
             </form>
             <p className="chat-hint">El entrenador puede equivocarse. Verifica lo importante y consulta a un profesional ante dolor o síntomas.</p>
           </div>
