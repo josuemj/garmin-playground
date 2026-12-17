@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Maximize2, Minimize2, Mountain, Paperclip, PanelLeft, Plus, Route, SendHorizontal, SquarePen, Trash2, X } from "lucide-react";
+import { Maximize2, MoreHorizontal, Minimize2, Mountain, Paperclip, PanelLeft, Plus, Route, SendHorizontal, SquarePen, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Markdown from "react-markdown";
@@ -38,6 +38,38 @@ function Files({ files }: { files?: MsgAttachment[] }) {
   );
 }
 
+/** Menú "⋯" de una conversación (por ahora solo Eliminar, con confirmación en el mismo ítem). */
+function ConvMenu({ title, onDelete }: { title: string; onDelete: () => void }) {
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [sure, setSure] = useState(false);
+  const close = () => { setPos(null); setSure(false); };
+  useEffect(() => {
+    if (!pos) return;
+    const away = (e: PointerEvent) => { if (!(e.target as Element).closest(".conv-menu, .conv-more")) close(); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    document.addEventListener("scroll", close, true);
+    addEventListener("resize", close);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); document.removeEventListener("scroll", close, true); removeEventListener("resize", close); };
+  }, [pos]);
+  return (
+    <>
+      <button type="button" className={`conv-more${pos ? " open" : ""}`} aria-label={`Opciones de ${title}`} aria-haspopup="menu" aria-expanded={!!pos}
+        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPos(pos ? null : { top: r.bottom + 4 > innerHeight - 56 ? r.top - 44 : r.bottom + 4, right: innerWidth - r.right }); setSure(false); }}>
+        <MoreHorizontal size={16} />
+      </button>
+      {pos && (
+        <div className="conv-menu" role="menu" style={{ top: pos.top, right: pos.right }}>
+          <button type="button" role="menuitem" className="danger" autoFocus onClick={() => (sure ? (close(), onDelete()) : setSure(true))}>
+            <Trash2 size={14} />{sure ? "¿Seguro? Eliminar" : "Eliminar"}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
 function Row({ role, children }: { role: "user" | "assistant"; children: React.ReactNode }) {
   return (
     <div className={`msg ${role}`}>
@@ -68,7 +100,6 @@ export default function CoachChat() {
   const [text, setText] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
-  const [confirmDel, setConfirmDel] = useState<number | null>(null);
   const [files, setFiles] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(0);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -188,7 +219,6 @@ export default function CoachChat() {
   }
   async function remove(id: number) {
     await api.deleteConversation(id);
-    setConfirmDel(null);
     await qc.invalidateQueries({ queryKey: ["conversations"] });
     qc.removeQueries({ queryKey: ["coach-messages", id] });
     if (id === cid) setSp({}, { replace: true });
@@ -213,9 +243,7 @@ export default function CoachChat() {
                     ) : (
                       <button className="conv-title" onClick={() => setSp({ c: String(c.id) })} onDoubleClick={() => setRenaming(c.id)} title="Doble clic para renombrar">{c.title}</button>
                     )}
-                    {confirmDel === c.id
-                      ? <button className="conv-del confirm" onClick={() => remove(c.id)}>¿Borrar?</button>
-                      : <button className="conv-del" onClick={() => setConfirmDel(c.id)} aria-label={`Borrar ${c.title}`}><Trash2 size={14} /></button>}
+                    <ConvMenu title={c.title} onDelete={() => remove(c.id)} />
                   </div>
                 ))}
               </section>
