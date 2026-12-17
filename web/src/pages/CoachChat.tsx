@@ -38,11 +38,10 @@ function Files({ files }: { files?: MsgAttachment[] }) {
   );
 }
 
-/** Menú "⋯" de una conversación (por ahora solo Eliminar, con confirmación en el mismo ítem). */
+/** Menú "⋯" de una conversación (por ahora solo Eliminar). */
 function ConvMenu({ title, onDelete }: { title: string; onDelete: () => void }) {
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
-  const [sure, setSure] = useState(false);
-  const close = () => { setPos(null); setSure(false); };
+  const close = () => setPos(null);
   useEffect(() => {
     if (!pos) return;
     const away = (e: PointerEvent) => { if (!(e.target as Element).closest(".conv-menu, .conv-more")) close(); };
@@ -56,13 +55,13 @@ function ConvMenu({ title, onDelete }: { title: string; onDelete: () => void }) 
   return (
     <>
       <button type="button" className={`conv-more${pos ? " open" : ""}`} aria-label={`Opciones de ${title}`} aria-haspopup="menu" aria-expanded={!!pos}
-        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPos(pos ? null : { top: r.bottom + 4 > innerHeight - 56 ? r.top - 44 : r.bottom + 4, right: innerWidth - r.right }); setSure(false); }}>
+        onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPos(pos ? null : { top: r.bottom + 4 > innerHeight - 56 ? r.top - 44 : r.bottom + 4, right: innerWidth - r.right }); }}>
         <MoreHorizontal size={16} />
       </button>
       {pos && (
         <div className="conv-menu" role="menu" style={{ top: pos.top, right: pos.right }}>
-          <button type="button" role="menuitem" className="danger" autoFocus onClick={() => (sure ? (close(), onDelete()) : setSure(true))}>
-            <Trash2 size={14} />{sure ? "¿Seguro? Eliminar" : "Eliminar"}
+          <button type="button" role="menuitem" className="danger" autoFocus onClick={() => { close(); onDelete(); }}>
+            <Trash2 size={14} />Eliminar
           </button>
         </div>
       )}
