@@ -214,7 +214,7 @@ tr.link { cursor: pointer; }
 .chart-title { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .chart-title b { color: var(--blue); font-weight: 400; }
 /* Cabecera de actividad: título + stats (4 columnas) a la izquierda, zonas de FC a la derecha */
-.act-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: stretch; }
+.act-top { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 20px; align-items: stretch; }
 .act-top.solo { grid-template-columns: minmax(0, 1fr); }
 .act-main .page-head { margin-bottom: 20px; }
 .act-zones { display: flex; flex-direction: column; gap: 18px; }
@@ -225,6 +225,8 @@ tr.link { cursor: pointer; }
 .zones { display: grid; gap: 12px; }
 .zone { display: grid; grid-template-columns: 28px 1fr 104px; gap: 12px; align-items: center; font-family: var(--font-mono); font-size: 12px; }
 .zone > span:last-child { white-space: nowrap; }
+.zone.ranged { grid-template-columns: 28px 62px 1fr 104px; }
+.zone-range { color: var(--ink-2); white-space: nowrap; }
 .zone .bar { height: 10px; background: var(--blue-100); border-radius: 99px; overflow: hidden; }
 .zone .bar i { display: block; height: 100%; border-radius: 99px; transform-origin: left; animation: grow 500ms var(--ease-out) both; }
 .back { font-size: 13px; font-weight: 500; color: var(--muted); display: inline-flex; margin-bottom: 20px; }

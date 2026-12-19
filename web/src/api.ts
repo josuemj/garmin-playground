@@ -40,6 +40,7 @@ export type Snapshot = {
   predictions_flat: Record<string, { seconds: number; range_s: number[] }>;
 };
 export type RecordAct = { id: number; date: string; km: number; elevation_m: number; hours: number };
+export type HrZones = { max_hr: number; zones: { zone: number; min_bpm: number; max_bpm: number }[] };
 export type CoachProfile = { max_hr: number | null; resting_hr: number | null; notes: string | null; extra: Record<string, unknown> };
 export type PaceZone = { ok: boolean; reason?: string; pace?: string; expected_hr?: number; hr_range?: number[]; zone?: number; confidence?: string; note?: string | null; terrain: string };
 export type ZonePace = { ok: boolean; reason?: string; zone?: number; hr_range?: number[]; pace_range?: string[]; confidence?: string; note?: string | null };
@@ -104,6 +105,7 @@ export const api = {
   renameConversation: (id: number, title: string) => req<Conversation>(`/api/coach/conversations/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) }),
   deleteConversation: async (id: number) => { const r = await fetch(`/api/coach/conversations/${id}`, { method: "DELETE" }); if (!r.ok) throw new Error(String(r.status)); },
   chatMessages: (id: number) => req<{ running: boolean; messages: ChatMessage[] }>(`/api/coach/conversations/${id}/messages`),
+  hrZones: () => req<HrZones | null>(`/api/hr-zones`),
   groups: () => req<Group[]>(`/api/groups`),
   summary: (f: ActivityFilters) => req<Summary>(`/api/stats/summary${qs({ ...f })}`),
   series: (granularity: string, f: ActivityFilters) => req<SeriesPoint[]>(`/api/stats/series${qs({ granularity, ...f })}`),

@@ -13,6 +13,7 @@ export default function ActivityDetail() {
   const id = Number(useParams().id);
   const [hover, setHover] = useState<number | null>(null);
   const act = useQuery({ queryKey: ["activity", id], queryFn: () => api.activity(id) });
+  const hrZones = useQuery({ queryKey: ["hr-zones"], queryFn: api.hrZones, staleTime: Infinity });
   const hasSeries = act.data?.has_samples;
   const samples = useQuery({ queryKey: ["samples", id], queryFn: () => api.samples(id, 2000), enabled: !!hasSeries });
 
@@ -56,7 +57,7 @@ export default function ActivityDetail() {
         {a.hr_zones_s && (
           <aside className="act-zones card">
             <h2 className="h2">Zonas de FC</h2>
-            <Zones zones={a.hr_zones_s} />
+            <Zones zones={a.hr_zones_s} ranges={hrZones.data?.zones} />
           </aside>
         )}
       </div>
