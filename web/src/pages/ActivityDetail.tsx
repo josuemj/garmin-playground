@@ -71,7 +71,7 @@ export default function ActivityDetail() {
 
       {a.has_gps && s?.lat && s.lon && (
         <section className="section enter" style={{ ["--i" as string]: 3 }}>
-          <div className="section-head"><h2 className="h2">Ruta</h2><span className="mono muted" style={{ fontSize: 12 }}>2D · 3D · recorrido</span></div>
+          <div className="section-head"><h2 className="h2">Ruta</h2></div>
           <RouteExplorer samples={s} typeKey={a.type_key} startTime={a.start_time} hover={hover} />
         </section>
       )}
