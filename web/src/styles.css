@@ -208,9 +208,9 @@ tr.link { cursor: pointer; }
 .stat .value small { font-family: var(--font-body); font-size: 12px; color: var(--muted); margin-left: 5px; font-weight: 500; letter-spacing: 0; }
 .stat.hl { background: var(--blue); color: #fff; }
 .stat.hl .label, .stat.hl .value small { color: rgba(255, 255, 255, 0.8); }
-.chart-stack { display: grid; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); overflow: hidden; }
-.chart-row { padding: 16px 24px 8px; border-bottom: 1px solid var(--line-soft); }
-.chart-row:last-child { border-bottom: 0; }
+/* cada serie es su propia tarjeta, con la misma separación que el resto de secciones */
+.chart-stack { display: grid; gap: 16px; }
+.chart-row { padding: 16px 24px 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); overflow: hidden; }
 .chart-title { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .chart-title b { color: var(--blue); font-weight: 400; }
 /* Cabecera de actividad: título + stats (4 columnas) a la izquierda, zonas de FC a la derecha */
@@ -501,7 +501,7 @@ main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
 .drop-hint { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: color-mix(in srgb, var(--card) 88%, transparent); font-family: var(--font-display); font-size: 20px; color: var(--blue-text); pointer-events: none; }
 
 /* ── Acento por enfoque: el color del tipo tiñe la página ───── */
-.focus-accent .card, .focus-accent .tile:not(.hl), .focus-accent .chart-stack { border-top: 2px solid var(--c); }
+.focus-accent .card, .focus-accent .tile:not(.hl), .focus-accent .chart-row { border-top: 2px solid var(--c); }
 .focus-accent .eyebrow { color: var(--c); }
 
 /* ── Filtros plegables (Actividades) ─────────────── */
@@ -517,6 +517,6 @@ main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
 /* ── Tema claro: las tarjetas necesitan borde y sombra para separarse del fondo ── */
 :root[data-theme="light"] { --line: #d3dcee; --line-soft: #e6ecf7; }
 :root[data-theme="light"] .card, :root[data-theme="light"] .tile:not(.hl), :root[data-theme="light"] .table-scroll,
-:root[data-theme="light"] .stats, :root[data-theme="light"] .chart-stack, :root[data-theme="light"] .explorer {
+:root[data-theme="light"] .stats, :root[data-theme="light"] .chart-row, :root[data-theme="light"] .explorer {
   box-shadow: 0 1px 0 rgba(10, 18, 48, 0.05), 0 10px 22px -16px rgba(10, 18, 48, 0.28);
 }
