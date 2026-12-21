@@ -114,12 +114,17 @@ def test_weekly_and_weight(env):
     assert len(c.get("/api/weight?date_from=2026-03-05").json()) == 1
 
 
+HR_ZONES_RAW = [{"trainingMethod": "HR_MAX", "zone1Floor": 100, "zone2Floor": 120, "zone3Floor": 140, "zone4Floor": 160,
+                 "zone5Floor": 180, "maxHeartRateUsed": 200, "sport": "DEFAULT"}]
+
+
 class FakeClient:
     def iter_activities(self, s, e):
         return iter([act(77, date.today().isoformat())])
     def activity_details(self, i): return {"id": i}
     def download_fit(self, i): return fake_fit_zip()
     def weight(self, s, e): return [{"calendarDate": "2026-03-20", "weight": 85000.0}]
+    def heart_rate_zones(self): return HR_ZONES_RAW
 
 
 def test_sync_endpoint(env):
@@ -136,6 +141,8 @@ def test_sync_endpoint(env):
     assert st["state"] == "done", st
     assert c.get("/api/activities/77").status_code == 200
     assert len(c.get("/api/weight").json()) == 3  # el peso nuevo se mezcla con lo existente
+    z = c.get("/api/hr-zones").json()  # el sync guarda las zonas del reloj
+    assert z["max_hr"] == 200 and [(x["min_bpm"], x["max_bpm"]) for x in z["zones"]] == [(100, 119), (120, 139), (140, 159), (160, 179), (180, 200)]
 
 
 def test_search_and_health(env):
@@ -206,3 +213,8 @@ def test_series_by_week_month_year(env):
     assert y == [{"start": "2026-01-01", "km": 40.0, "elevation_m": 500, "seconds": 3000, "sessions": 1}]
     assert len(c.get("/api/stats/series").json()) == 26  # semanal por defecto
     assert c.get("/api/stats/series?granularity=day").status_code == 422
+
+
+def test_hr_zones_sin_sincronizar(env):
+    store, sessions = env
+    assert TestClient(create_app(sessions, store)).get("/api/hr-zones").json() is None

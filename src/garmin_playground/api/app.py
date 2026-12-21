@@ -15,6 +15,7 @@ from ..coach.db import make_coach_engine, make_coach_sessions, migrate_coach
 from .coach import build_router
 from ..db import fold, make_engine, make_session_factory, migrate
 from ..groups import GROUPS
+from ..hrzones import parse_hr_zones
 from ..queries import UnknownGroup, apply_filters as _apply_filters
 from ..models import Activity, Lap, Sample, Weight
 from ..stats import bucket_series, summarize
@@ -202,6 +203,10 @@ def create_app(sessions: "sessionmaker[Session] | None" = None, store: "Store | 
                                         min_elev, max_elev)).all()
         first = date_from or min((a.start_time.date() for a in rows), default=last)
         return bucket_series(rows, granularity, first, last)
+
+    @app.get("/api/hr-zones")
+    def hr_zones():
+        return parse_hr_zones(store.load_hr_zones())  # null si aún no se ha sincronizado
 
     @app.get("/api/weight")
     def get_weight(db: Db, date_from: date | None = None, date_to: date | None = None):

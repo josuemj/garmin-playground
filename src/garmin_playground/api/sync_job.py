@@ -64,6 +64,12 @@ class SyncJob:
             res = export_range(client, self.store, start, today, on_progress=self._set)
             self._set("Actualizando peso…")
             export_weight(client, self.store, today - timedelta(days=364), today, merge=True)
+            try:  # los rangos de zonas son un extra: si falla no se pierde el sync
+                zones = client.heart_rate_zones()
+                if zones:
+                    self.store.save_hr_zones(zones)
+            except Exception:  # noqa: BLE001
+                pass
             self._set("Actualizando base de datos…")
             with self.sessions() as s:
                 sync_db(s, self.store, only_missing=True)

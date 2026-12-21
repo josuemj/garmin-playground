@@ -13,6 +13,7 @@ export default function ActivityDetail() {
   const id = Number(useParams().id);
   const [hover, setHover] = useState<number | null>(null);
   const act = useQuery({ queryKey: ["activity", id], queryFn: () => api.activity(id) });
+  const hrZones = useQuery({ queryKey: ["hr-zones"], queryFn: api.hrZones, staleTime: Infinity });
   const hasSeries = act.data?.has_samples;
   const samples = useQuery({ queryKey: ["samples", id], queryFn: () => api.samples(id, 2000), enabled: !!hasSeries });
 
@@ -38,18 +39,27 @@ export default function ActivityDetail() {
   return (
     <>
       <Link to="/activities" className="back">← Actividades</Link>
-      <div className="page-head enter">
-        <div>
-          <div className="eyebrow">{dateTime(a.start_time)}{a.location_name ? ` · ${a.location_name}` : ""}</div>
-          <h1 className="h1">{a.name || "Sin título"}</h1>
+      <div className={`act-top enter${a.hr_zones_s ? "" : " solo"}`}>
+        <div className="act-main">
+          <div className="page-head">
+            <div>
+              <div className="eyebrow">{dateTime(a.start_time)}{a.location_name ? ` · ${a.location_name}` : ""}</div>
+              <h1 className="h1">{a.name || "Sin título"}</h1>
+            </div>
+            <span className="tag-big" style={{ color: typeMeta(a.type_key).color }}><TypeIcon type={a.type_key} size={32} />{typeLabel(a.type_key)}</span>
+          </div>
+          <div className="stats">
+            {stats.map(([l, v, u], n) => (
+              <div key={l} className={n === 0 ? "stat hl" : "stat"} style={n === stats.length - 1 && stats.length % 4 ? { gridColumn: `span ${4 - (stats.length % 4) + 1}` } : undefined}><div className="label">{l}</div><div className="value">{v}<small>{u}</small></div></div>
+            ))}
+          </div>
         </div>
-        <span className="tag-big" style={{ color: typeMeta(a.type_key).color }}><TypeIcon type={a.type_key} size={32} />{typeLabel(a.type_key)}</span>
-      </div>
-
-      <div className="stats enter" style={{ ["--i" as string]: 1 }}>
-        {stats.map(([l, v, u], n) => (
-          <div key={l} className={n === 0 ? "stat hl" : "stat"}><div className="label">{l}</div><div className="value">{v}<small>{u}</small></div></div>
-        ))}
+        {a.hr_zones_s && (
+          <aside className="act-zones card">
+            <h2 className="h2">Zonas de FC</h2>
+            <Zones zones={a.hr_zones_s} ranges={hrZones.data?.zones} />
+          </aside>
+        )}
       </div>
 
       {a.has_samples && (
@@ -61,25 +71,17 @@ export default function ActivityDetail() {
 
       {a.has_gps && s?.lat && s.lon && (
         <section className="section enter" style={{ ["--i" as string]: 3 }}>
-          <div className="section-head"><h2 className="h2">Ruta</h2><span className="mono muted" style={{ fontSize: 12 }}>2D · 3D · recorrido</span></div>
+          <div className="section-head"><h2 className="h2">Ruta</h2></div>
           <RouteExplorer samples={s} typeKey={a.type_key} startTime={a.start_time} hover={hover} />
         </section>
       )}
 
-      <div className="grid two" style={{ marginTop: "48px", alignItems: "start" }}>
-        {a.laps.length > 0 && (
-          <section className="enter" style={{ ["--i" as string]: 4, minWidth: 0 }}>
-            <div className="section-head"><h2 className="h2">Laps</h2><span className="mono muted" style={{ fontSize: 13 }}>{a.laps.length}</span></div>
-            <Laps laps={a.laps} typeKey={a.type_key} />
-          </section>
-        )}
-        {a.hr_zones_s && (
-          <section className="enter" style={{ ["--i" as string]: 5 }}>
-            <div className="section-head"><h2 className="h2">Zonas de FC</h2></div>
-            <div className="card"><Zones zones={a.hr_zones_s} /></div>
-          </section>
-        )}
-      </div>
+      {a.laps.length > 0 && (
+        <section className="enter" style={{ ["--i" as string]: 4, marginTop: "48px", minWidth: 0 }}>
+          <div className="section-head"><h2 className="h2">Laps</h2><span className="mono muted" style={{ fontSize: 13 }}>{a.laps.length}</span></div>
+          <Laps laps={a.laps} typeKey={a.type_key} />
+        </section>
+      )}
 
       {!a.has_samples && <div className="empty" style={{ marginTop: "48px" }}>Sin archivo FIT utilizable: solo hay resumen para esta actividad.</div>}
     </>
