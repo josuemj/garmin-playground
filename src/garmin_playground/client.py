@@ -89,6 +89,10 @@ class GarminClient:
         """Archivo original (zip con .fit): contiene las series de FC, ritmo, altitud, GPS."""
         return self._get(f"/download-service/files/activity/{activity_id}", raw=True)
 
+    def heart_rate_zones(self) -> list | None:
+        """Zonas de FC configuradas en el reloj (pisos por zona y FC máx. usada)."""
+        return self._get("/biometric-service/heartRateZones/v2")
+
     def weight(self, start: date, end: date) -> list | None:
         """Entradas de peso; la API limita a 364 días por llamada."""
         out: list = []

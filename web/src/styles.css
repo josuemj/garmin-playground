@@ -201,7 +201,7 @@ tr.link { cursor: pointer; }
 .pager { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; gap: 12px; }
 
 /* ── Detalle ─────────────────────────────────────── */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; background: var(--card); }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden; background: var(--card); }
 .stat { padding: 18px 22px; background: var(--card); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .stat .label { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .stat .value { font-family: var(--font-display); font-weight: 800; font-size: 36px; letter-spacing: -0.03em; margin-top: 4px; line-height: 1.1; }
@@ -213,9 +213,20 @@ tr.link { cursor: pointer; }
 .chart-row:last-child { border-bottom: 0; }
 .chart-title { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .chart-title b { color: var(--blue); font-weight: 400; }
+/* Cabecera de actividad: título + stats (4 columnas) a la izquierda, zonas de FC a la derecha */
+.act-top { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 20px; align-items: stretch; }
+.act-top.solo { grid-template-columns: minmax(0, 1fr); }
+.act-main .page-head { margin-bottom: 20px; }
+.act-zones { display: flex; flex-direction: column; gap: 18px; }
+.act-zones .zones { flex: 1; align-content: space-evenly; }
+.act-zones .h2 { margin: 0; }
+@media (max-width: 1100px) { .act-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 .zones { display: grid; gap: 12px; }
 .zone { display: grid; grid-template-columns: 28px 1fr 104px; gap: 12px; align-items: center; font-family: var(--font-mono); font-size: 12px; }
 .zone > span:last-child { white-space: nowrap; }
+.zone.ranged { grid-template-columns: 28px 62px 1fr 104px; }
+.zone-range { color: var(--ink-2); white-space: nowrap; }
 .zone .bar { height: 10px; background: var(--blue-100); border-radius: 99px; overflow: hidden; }
 .zone .bar i { display: block; height: 100%; border-radius: 99px; transform-origin: left; animation: grow 500ms var(--ease-out) both; }
 .back { font-size: 13px; font-weight: 500; color: var(--muted); display: inline-flex; margin-bottom: 20px; }

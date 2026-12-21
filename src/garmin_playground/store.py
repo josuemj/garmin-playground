@@ -42,3 +42,10 @@ class Store:
     def load_weight(self) -> list[dict]:
         p = self.root / "weight.json"
         return json.loads(p.read_text()) if p.exists() else []
+
+    def save_hr_zones(self, z: list) -> None:
+        self._w(self.root / "hr_zones.json", z)
+
+    def load_hr_zones(self) -> list | None:
+        p = self.root / "hr_zones.json"
+        return json.loads(p.read_text()) if p.exists() else None
