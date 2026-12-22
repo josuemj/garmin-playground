@@ -3,11 +3,15 @@ __pycache__/
 *.egg-info/
 .venv/
 .pytest_cache/
+skills-lock.json
 
-# Datos personales (GPS, salud): nunca al repo
 data/*
 !data/.gitkeep
 *.db
 *.sqlite
 node_modules/
 web/dist/
+/.agents
+/.claude
+/.codex
+/.github
