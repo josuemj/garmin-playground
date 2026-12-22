@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Maximize2, MoreHorizontal, Minimize2, Mountain, Paperclip, PanelLeft, Plus, Route, SendHorizontal, SquarePen, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { useSearchParams } from "react-router-dom";
 import { groupConversations } from "../chatGroups";
+import { nextPinned } from "../chatScroll";
 import { api, streamChat, uploadFile, type Attachment, type ChatMessage, type MsgAttachment } from "../api";
 
 const TOOL_LABEL: Record<string, string> = {
@@ -81,15 +82,20 @@ function Row({ role, children }: { role: "user" | "assistant"; children: React.R
   );
 }
 
-function Bubble({ m }: { m: ChatMessage }) {
+// memo: en cada delta solo se vuelve a parsear el texto pendiente, no el historial
+const Answer = memo(function Answer({ text }: { text: string }) {
+  return <div className="md"><Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown></div>;
+});
+
+const Bubble = memo(function Bubble({ m }: { m: ChatMessage }) {
   return (
     <Row role={m.role}>
       {m.role === "assistant" && <ToolPills names={[...new Set(m.tools)]} />}
       {m.role === "user" && <Files files={m.attachments} />}
-      {(m.role === "assistant" || m.text) && <div className="bubble">{m.role === "assistant" ? <div className="md"><Markdown remarkPlugins={[remarkGfm]}>{m.text}</Markdown></div> : m.text}</div>}
+      {(m.role === "assistant" || m.text) && <div className="bubble">{m.role === "assistant" ? <Answer text={m.text} /> : m.text}</div>}
     </Row>
   );
-}
+});
 
 export default function CoachChat() {
   const qc = useQueryClient();
@@ -115,6 +121,8 @@ export default function CoachChat() {
   const anim = useRef(false);
   const picker = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  const pinned = useRef(true); // pegado al final: solo así el streaming baja solo
+  const lastTop = useRef(Infinity); // scrollTop del evento anterior (Infinity: el primer evento ya cuenta como subida)
   const box = useRef<HTMLTextAreaElement>(null);
 
   // sin ?c=: abre la conversación más reciente
@@ -126,7 +134,8 @@ export default function CoachChat() {
   });
   const running = !!pending || !!msgs.data?.running;
 
-  useEffect(() => { bottom.current?.scrollIntoView({ block: "end" }); }, [msgs.data?.messages.length, pending?.text, pending?.tools.length]);
+  useEffect(() => { pinned.current = true; }, [cid]); // al abrir otra conversación se empieza abajo
+  useEffect(() => { if (pinned.current) bottom.current?.scrollIntoView({ block: "end" }); }, [msgs.data?.messages.length, pending?.text, pending?.tools.length]);
   useEffect(() => {
     const t = box.current;
     if (!t) return;
@@ -187,6 +196,7 @@ export default function CoachChat() {
     const sent = files;
     let id = cid;
     if (id == null) { const c = await api.createConversation(); id = c.id; setSp({ c: String(id) }, { replace: true }); }
+    pinned.current = true; // enviar vuelve a pegar al final (el efecto baja al montar el pending)
     setText("");
     setFiles([]);
     setBig(false);
@@ -260,7 +270,7 @@ export default function CoachChat() {
             {!side && <button type="button" className="icon-btn" onClick={newChat} aria-label="Nuevo chat" title="Nuevo chat"><SquarePen size={18} /></button>}
           </div>
           {drag && <div className="drop-hint">Suelta tu GPX o imagen aquí</div>}
-          <div className="chat-scroll">
+          <div className="chat-scroll" onScroll={(e) => { const el = e.currentTarget; pinned.current = nextPinned(pinned.current, lastTop.current, el, 80); lastTop.current = el.scrollTop; }}>
             <div className="thread">
               {empty && (
                 <div className="chat-empty">
@@ -276,8 +286,8 @@ export default function CoachChat() {
                 <>
                   <Row role="user"><Files files={pending.files} />{pending.user && <div className="bubble">{pending.user}</div>}</Row>
                   <Row role="assistant">
-                    <ToolPills names={pending.tools.map((t) => t.name)} />
-                    {pending.text ? <div className="bubble"><div className="md"><Markdown remarkPlugins={[remarkGfm]}>{pending.text}</Markdown></div></div>
+                    <ToolPills names={[...new Set(pending.tools.map((t) => t.name))]} />
+                    {pending.text ? <div className="bubble"><Answer text={pending.text} /></div>
                       : !pending.error && <div className="bubble typing" aria-label="Escribiendo"><i /><i /><i /></div>}
                     {pending.error && <div className="error" style={{ marginTop: 8 }}>{pending.error}</div>}
                   </Row>
