@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Maximize2, MoreHorizontal, Minimize2, Mountain, Paperclip, PanelLeft, Plus, Route, SendHorizontal, SquarePen, Trash2, X } from "lucide-react";
+import type { ComponentProps } from "react";
 import { memo, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import Markdown from "react-markdown";
@@ -83,8 +84,11 @@ function Row({ role, children }: { role: "user" | "assistant"; children: React.R
 }
 
 // memo: en cada delta solo se vuelve a parsear el texto pendiente, no el historial
+// la tabla va envuelta para poder ocupar el ancho completo y desplazarse en horizontal si no cabe
+const MD_COMPONENTS = { table: (props: ComponentProps<"table">) => <div className="md-table"><table {...props} /></div> };
+
 const Answer = memo(function Answer({ text }: { text: string }) {
-  return <div className="md"><Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown></div>;
+  return <div className="md"><Markdown remarkPlugins={[remarkGfm]} components={MD_COMPONENTS}>{text}</Markdown></div>;
 });
 
 const Bubble = memo(function Bubble({ m }: { m: ChatMessage }) {
