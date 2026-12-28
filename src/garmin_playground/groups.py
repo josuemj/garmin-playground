@@ -2,7 +2,9 @@
 
 GROUPS = [
     {"key": "running", "label": "Running",
-     "types": ["running", "trail_running", "treadmill_running", "walking", "hiking"]},
+     "types": ["running", "trail_running", "treadmill_running"]},
+    {"key": "walking", "label": "Caminata y senderismo",
+     "types": ["walking", "hiking"]},
     {"key": "cycling", "label": "Ciclismo",
      "types": ["cycling", "indoor_cycling", "mountain_biking"]},
     {"key": "other", "label": "Otros",
