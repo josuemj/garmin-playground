@@ -226,3 +226,10 @@ def test_import_activity_by_id(tmp_path):
         c2 = FakeGarmin(777)
         assert import_activity(db, store, c2, 777)["already_in_db"] and c2.calls == []  # no vuelve a llamar a Garmin
         assert "no es de este atleta" in import_activity(db, store, FakeGarmin(5, owned=False), 5)["error"]
+
+
+def test_tool_group_enum_matches_groups():
+    from garmin_playground.coach.tools import TOOLS
+    from garmin_playground.groups import GROUPS
+    enum = next(t for t in TOOLS if t["name"] == "get_activities")["input_schema"]["properties"]["group"]["enum"]
+    assert enum == [g["key"] for g in GROUPS if g["key"] in enum] and set(enum) == {g["key"] for g in GROUPS}
