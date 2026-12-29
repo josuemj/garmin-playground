@@ -512,6 +512,18 @@ main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
 .focus-accent .card, .focus-accent .tile:not(.hl), .focus-accent .chart-row { border-top: 2px solid var(--c); }
 .focus-accent .eyebrow { color: var(--c); }
 
+/* ── Actividades: franja de enfoques a todo el ancho y fila de tipos ── */
+.focus-strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); overflow: hidden; }
+.strip-cell { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 14px 10px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.strip-cell:last-child { border-right: 0; }
+.strip-cell svg { flex: none; color: var(--tc); transition: color 150ms ease; }
+.strip-cell .strip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip-cell .n { font-family: var(--font-mono); font-size: 11px; color: var(--meta); }
+@media (hover: hover) and (pointer: fine) { .strip-cell[aria-pressed="false"]:hover { background: color-mix(in srgb, var(--tc) 10%, var(--card)); } }
+.strip-cell[aria-pressed="true"] { background: var(--tc); color: #fff; }
+.strip-cell[aria-pressed="true"] svg, .strip-cell[aria-pressed="true"] .n { color: rgba(255, 255, 255, 0.9); }
+.type-pills { margin-bottom: 14px; }
+
 /* ── Filtros plegables (Actividades) ─────────────── */
 .filters-toggle { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .filters-toggle .n { font-family: var(--font-mono); font-size: 11px; background: var(--blue); color: #fff; border-radius: 999px; padding: 1px 8px; }
