@@ -46,7 +46,7 @@ export default function Dashboard() {
 
       <div className="focus-grid">
         {groups.data ? groups.data.map((gr, i) => <FocusCard key={gr.key + g} group={gr} g={g} index={i} />)
-          : [0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 380 }} />)}
+          : [0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 380 }} />)}
       </div>
 
       <section className="section grid two-eq enter" style={{ ["--i" as string]: 4 }}>

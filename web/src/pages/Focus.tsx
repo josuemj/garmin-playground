@@ -9,7 +9,7 @@ import { currentVsPrevious, duration, hours, pctDelta, speedLabel, typeLabel, ym
 import { GROUP_META, TypeIcon, typeMeta } from "../typeMeta";
 import { useGranularity } from "../useGranularity";
 
-const EMPHASIS: Record<string, "seconds" | "km" | "sessions"> = { cycling: "seconds", running: "km", other: "sessions" };
+const EMPHASIS: Record<string, "seconds" | "km" | "sessions"> = { cycling: "seconds", running: "km", walking: "seconds", other: "sessions" };
 
 // Vista ampliada de un enfoque. Los filtros viven en la URL (se pueden compartir y volver atrás).
 export default function Focus() {
