@@ -512,6 +512,19 @@ main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
 .focus-accent .card, .focus-accent .tile:not(.hl), .focus-accent .chart-row { border-top: 2px solid var(--c); }
 .focus-accent .eyebrow { color: var(--c); }
 
+/* ── Actividades: búsqueda + botón Filtros, y el modal ── */
+.act-tools { display: flex; align-items: stretch; gap: 12px; margin-bottom: 14px; }
+.act-tools .searchbar { flex: 1; margin-bottom: 0; min-width: 0; }
+.filters-btn { padding: 0 22px; border-radius: 18px; font-size: 14px; }
+.filters-btn .n { font-family: var(--font-mono); font-size: 11px; background: var(--blue); color: #fff; border-radius: 999px; padding: 1px 8px; }
+.modal { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: var(--r-big); background: var(--card); color: var(--ink); box-shadow: 0 30px 80px -20px rgba(5, 10, 30, 0.8); }
+.modal::backdrop { background: rgba(5, 10, 30, 0.6); backdrop-filter: blur(2px); }
+.modal[open] { animation: rise 180ms var(--ease-out) both; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 0; }
+.modal-body { display: grid; gap: 16px; padding: 20px 24px; }
+.modal-body .field input { width: 100%; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 0 24px 22px; }
+
 /* ── Actividades: franja de enfoques a todo el ancho y fila de tipos ── */
 .focus-strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); overflow: hidden; }
 .strip-cell { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 14px 10px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }

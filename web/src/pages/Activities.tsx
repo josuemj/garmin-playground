@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, LayoutGrid } from "lucide-react";
+import { LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import ActivityTable from "../components/ActivityTable";
+import FilterModal from "../components/FilterModal";
 import { typeLabel } from "../format";
 import { GROUP_META, TypeIcon, typeMeta } from "../typeMeta";
 
@@ -18,7 +19,7 @@ export default function Activities() {
   const offset = Number(sp.get("offset") ?? 0);
   const urlQ = sp.get("q") ?? "";
   const activeCount = (date_from ? 1 : 0) + (date_to ? 1 : 0) + (min_km ? 1 : 0);
-  const [open, setOpen] = useState(activeCount > 0);
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState(urlQ);
   const input = useRef<HTMLInputElement>(null);
   const loc = useLocation();
@@ -63,11 +64,16 @@ export default function Activities() {
         {filtered ? <button className="btn" onClick={() => setSp({}, { replace: true })}>Limpiar filtros</button> : null}
       </div>
 
-      <div className="searchbar enter" style={{ ["--i" as string]: 1 }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        <input id="search" ref={input} type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por nombre, lugar o tipo… (Trail, San José, ciclismo)" autoComplete="off" aria-label="Buscar actividades"
-          onKeyDown={(e) => { if (e.key === "Escape") { setText(""); set({ q: null }); } }} />
-        {text && <button className="clear" onClick={() => { setText(""); set({ q: null }); input.current?.focus(); }} aria-label="Borrar búsqueda">×</button>}
+      <div className="act-tools enter" style={{ ["--i" as string]: 1 }}>
+        <div className="searchbar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input id="search" ref={input} type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por nombre, lugar o tipo… (Trail, San José, ciclismo)" autoComplete="off" aria-label="Buscar actividades"
+            onKeyDown={(e) => { if (e.key === "Escape") { setText(""); set({ q: null }); } }} />
+          {text && <button className="clear" onClick={() => { setText(""); set({ q: null }); input.current?.focus(); }} aria-label="Borrar búsqueda">×</button>}
+        </div>
+        <button className="btn filters-btn" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          <SlidersHorizontal size={16} aria-hidden />Filtros{activeCount > 0 && <span className="n">{activeCount}</span>}
+        </button>
       </div>
 
       <div className="focus-strip enter" role="group" aria-label="Enfoque" style={{ ["--i" as string]: 1 }}>
@@ -88,19 +94,8 @@ export default function Activities() {
         </div>
       )}
 
-      <div className="card enter" style={{ ["--i" as string]: 1, padding: "14px 20px", marginBottom: 20 }}>
-      <button className="filters-toggle" aria-expanded={open} aria-controls="filters-panel" onClick={() => setOpen((o) => !o)}>
-        Filtros{activeCount > 0 && <span className="n">{activeCount}</span>}
-        <ChevronDown size={18} aria-hidden />
-      </button>
-      <div id="filters-panel" className="filters-panel" data-open={open}><div>
-      <div className="filters">
-        <div className="field"><label htmlFor="from">Desde</label><input id="from" type="date" value={date_from} onChange={(e) => set({ from: e.target.value })} /></div>
-        <div className="field"><label htmlFor="to">Hasta</label><input id="to" type="date" value={date_to} onChange={(e) => set({ to: e.target.value })} /></div>
-        <div className="field"><label htmlFor="mk">Mín. km</label><input id="mk" type="number" min={0} step={1} value={min_km} onChange={(e) => set({ min_km: e.target.value })} /></div>
-      </div>
-      </div></div>
-      </div>
+      <FilterModal open={open} value={{ date_from, date_to, min_km }} onClose={() => setOpen(false)}
+        onApply={(v) => { set({ from: v.date_from || null, to: v.date_to || null, min_km: v.min_km || null }); setOpen(false); }} />
 
       {q.isError && <div className="error">No se pudo cargar la API.</div>}
       <div className="enter" style={{ ["--i" as string]: 2, opacity: q.isFetching && q.isPlaceholderData ? 0.6 : 1, transition: "opacity 150ms ease" }}>
