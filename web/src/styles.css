@@ -536,16 +536,13 @@ main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
 .strip-cell[aria-pressed="true"] { background: var(--tc); color: #fff; }
 .strip-cell[aria-pressed="true"] svg, .strip-cell[aria-pressed="true"] .n { color: rgba(255, 255, 255, 0.9); }
 .type-pills { margin-bottom: 14px; }
-
-/* ── Filtros plegables (Actividades) ─────────────── */
-.filters-toggle { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
-.filters-toggle .n { font-family: var(--font-mono); font-size: 11px; background: var(--blue); color: #fff; border-radius: 999px; padding: 1px 8px; }
-.filters-toggle svg { margin-left: auto; color: var(--muted); transition: transform 220ms var(--ease-out); }
-.filters-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.filters-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 260ms var(--ease-out); }
-.filters-panel[data-open="true"] { grid-template-rows: 1fr; }
-.filters-panel > div { overflow: hidden; min-height: 0; }
-.filters-panel .filters { margin: 18px 0 0; }
+@media (max-width: 720px) {
+  .strip-cell { padding: 13px 6px; }
+  .strip-cell .strip-label, .strip-cell .n { display: none; } /* en pantallas angostas solo el ícono: la franja sigue a todo el ancho */
+  .act-tools { flex-wrap: wrap; }
+  .act-tools .searchbar { flex-basis: 100%; }
+  .filters-btn { flex: 1; justify-content: center; padding: 10px 22px; }
+}
 
 /* ── Tema claro: las tarjetas necesitan borde y sombra para separarse del fondo ── */
 :root[data-theme="light"] { --line: #d3dcee; --line-soft: #e6ecf7; }
