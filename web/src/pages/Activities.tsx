@@ -5,6 +5,7 @@ import { useLocation, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import ActivityTable from "../components/ActivityTable";
 import FilterModal from "../components/FilterModal";
+import { modalFilterCount, modalToParams } from "../activityFilters";
 import { typeLabel } from "../format";
 import { GROUP_META, TypeIcon, typeMeta } from "../typeMeta";
 
@@ -18,7 +19,7 @@ export default function Activities() {
   const date_from = sp.get("from") ?? "", date_to = sp.get("to") ?? "", min_km = sp.get("min_km") ?? "";
   const offset = Number(sp.get("offset") ?? 0);
   const urlQ = sp.get("q") ?? "";
-  const activeCount = (date_from ? 1 : 0) + (date_to ? 1 : 0) + (min_km ? 1 : 0);
+  const activeCount = modalFilterCount({ date_from, date_to, min_km });
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(urlQ);
   const input = useRef<HTMLInputElement>(null);
@@ -95,7 +96,7 @@ export default function Activities() {
       )}
 
       <FilterModal open={open} value={{ date_from, date_to, min_km }} onClose={() => setOpen(false)}
-        onApply={(v) => { set({ from: v.date_from || null, to: v.date_to || null, min_km: v.min_km || null }); setOpen(false); }} />
+        onApply={(v) => { set(modalToParams(v)); setOpen(false); }} />
 
       {q.isError && <div className="error">No se pudo cargar la API.</div>}
       <div className="enter" style={{ ["--i" as string]: 2, opacity: q.isFetching && q.isPlaceholderData ? 0.6 : 1, transition: "opacity 150ms ease" }}>
