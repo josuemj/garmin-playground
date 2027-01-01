@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, type ActivityFilters } from "../api";
 import ActivityTable from "../components/ActivityTable";
 import Compare from "../components/Compare";
 import GranularityTabs from "../components/Granularity";
 import PeriodChart from "../components/PeriodChart";
-import { currentVsPrevious, duration, hours, pctDelta, speedLabel, typeLabel, ymd } from "../format";
+import { currentVsPrevious, duration, hours, pctDelta, periodWindow, speedLabel, typeLabel, ymd } from "../format";
 import { GROUP_META, TypeIcon, typeMeta } from "../typeMeta";
 import { useGranularity } from "../useGranularity";
 
@@ -17,8 +18,6 @@ export default function Focus() {
   const [g, setG] = useGranularity();
   const [sp, setSp] = useSearchParams();
   const types = sp.get("type")?.split(",").filter(Boolean) ?? [];
-  const year = sp.get("year") ?? "";
-  const num = (k: string) => sp.get(k) ?? "";
   const set = (patch: Record<string, string | null>) => {
     const n = new URLSearchParams(sp);
     for (const [k, v] of Object.entries(patch)) (v ? n.set(k, v) : n.delete(k));
@@ -33,17 +32,18 @@ export default function Focus() {
   const meta = GROUP_META[key] ?? GROUP_META.other;
   const Icon = meta.Icon;
 
-  const base: ActivityFilters = { group: key, type: types, min_km: num("min_km"), max_km: num("max_km"), min_elev: num("min_elev"), max_elev: num("max_elev") };
-  // Alcance por defecto en vista semanal: las últimas 26 semanas (igual que el gráfico); en mes/año, todo el histórico
+  const base: ActivityFilters = { group: key, type: types };
+  // Periodo elegido con un clic en el gráfico (por defecto, el en curso): las tarjetas, "Por tipo" y la lista hablan de ese periodo.
+  const [sel, setSel] = useState<string | null>(null);
+  useEffect(() => setSel(null), [g, key]);
+  const per = periodWindow(g, sel ?? currentVsPrevious(g).cur.from);
+  // El gráfico en semanas muestra las últimas 26; en mes y año, todo el histórico
   const now = new Date(), mon26 = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7) - 25 * 7);
-  const dated: ActivityFilters = { ...base, ...(year ? { date_from: `${year}-01-01`, date_to: `${year}-12-31` } : g === "week" ? { date_from: ymd(mon26) } : {}) };
-  const sum = useQuery({ queryKey: ["summary", dated], queryFn: () => api.summary(dated) });
-  const series = useQuery({ queryKey: ["series", g, dated], queryFn: () => api.series(g, dated) });
-  // tiles: periodo en curso vs anterior (mismos días), con los filtros de tipo/distancia/desnivel
-  const per = currentVsPrevious(g);
-  const pCur = useQuery({ queryKey: ["summary", "per", g, base, "cur"], queryFn: () => api.summary({ ...base, date_from: per.cur.from, date_to: per.cur.to }) });
-  const pPrev = useQuery({ queryKey: ["summary", "per", g, base, "prev"], queryFn: () => api.summary({ ...base, date_from: per.prev.from, date_to: per.prev.to }) });
-  const list = useQuery({ queryKey: ["activities", "focus", dated], queryFn: () => api.activities({ ...dated, limit: 12 }) });
+  const scope: ActivityFilters = { ...base, ...(g === "week" ? { date_from: ymd(mon26) } : {}) };
+  const series = useQuery({ queryKey: ["series", g, scope], queryFn: () => api.series(g, scope) });
+  const pCur = useQuery({ queryKey: ["summary", "per", g, base, per.cur], queryFn: () => api.summary({ ...base, date_from: per.cur.from, date_to: per.cur.to }) });
+  const pPrev = useQuery({ queryKey: ["summary", "per", g, base, per.prev], queryFn: () => api.summary({ ...base, date_from: per.prev.from, date_to: per.prev.to }) });
+  const list = useQuery({ queryKey: ["activities", "focus", base, per.cur], queryFn: () => api.activities({ ...base, date_from: per.cur.from, date_to: per.cur.to, limit: 12 }) });
 
   const y0 = health.data?.first ? Number(health.data.first.slice(0, 4)) : new Date().getFullYear();
   const y1 = health.data?.last ? Number(health.data.last.slice(0, 4)) : y0;
@@ -53,9 +53,9 @@ export default function Focus() {
   let last = health.data?.last ? { y: Number(health.data.last.slice(0, 4)), m: Number(health.data.last.slice(5, 7)) } : null;
   if (last && lastDay < 25) last = last.m === 1 ? { y: last.y - 1, m: 12 } : { y: last.y, m: last.m - 1 };
   const paceType = key === "running" ? (types.length === 1 ? types[0] : "running") : types[0] ?? "cycling";
-  const s = sum.data;
   const pc = pCur.data, pp = pPrev.data;
-  const filtered = types.length || year || num("min_km") || num("max_km") || num("min_elev") || num("max_elev");
+  const s = pc; // "Por tipo" sale del mismo resumen del periodo elegido
+  const filtered = types.length;
   const maxBy = Math.max(1, ...(s?.by_type.map((t) => (key === "cycling" ? t.seconds : t.km)) ?? [1]));
 
   const tiles: { l: string; v: string; u: string; d: number | null }[] = pc && pp ? [
@@ -98,19 +98,6 @@ export default function Focus() {
             })}
           </div>
         </div>
-        <div className="field">
-          <label>Alcance del gráfico y la lista</label>
-          <div className="chips">
-            <button className="chip" aria-pressed={!year} onClick={() => set({ year: null })}>{g === "week" ? "Últimas 26 semanas" : "Todo"}</button>
-            {years.map((y) => <button key={y} className="chip" aria-pressed={year === String(y)} onClick={() => set({ year: String(y) })}>{y}</button>)}
-          </div>
-        </div>
-        <div className="ranges">
-          <div className="field"><label>Distancia (km)</label>
-            <div className="pair"><input type="number" min={0} placeholder="mín" value={num("min_km")} onChange={(e) => set({ min_km: e.target.value })} aria-label="Distancia mínima" /><span>–</span><input type="number" min={0} placeholder="máx" value={num("max_km")} onChange={(e) => set({ max_km: e.target.value })} aria-label="Distancia máxima" /></div></div>
-          <div className="field"><label>Desnivel + (m)</label>
-            <div className="pair"><input type="number" min={0} placeholder="mín" value={num("min_elev")} onChange={(e) => set({ min_elev: e.target.value })} aria-label="Desnivel mínimo" /><span>–</span><input type="number" min={0} placeholder="máx" value={num("max_elev")} onChange={(e) => set({ max_elev: e.target.value })} aria-label="Desnivel máximo" /></div></div>
-        </div>
       </div>
 
       <div className="tiles-head enter" style={{ ["--i" as string]: 2 }}><b>{per.curLabel}</b><span className="muted">{per.prevLabel}</span></div>
@@ -126,10 +113,10 @@ export default function Focus() {
 
       <section className="section grid two-eq enter" style={{ ["--i" as string]: 3 }}>
         <div className="card">
-          {series.data ? <PeriodChart key={key + year + g} data={series.data} g={g} color={meta.color} initial={key === "cycling" ? "seconds" : "km"} /> : <div className="skeleton" style={{ height: 320 }} />}
+          {series.data ? <PeriodChart key={key + g} data={series.data} g={g} color={meta.color} initial={key === "cycling" ? "seconds" : "km"} selected={per.cur.from} onSelect={setSel} /> : <div className="skeleton" style={{ height: 320 }} />}
         </div>
         <div className="card">
-          <div className="section-head"><h2 className="h2">Por tipo <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>{year ? `· ${year}` : g === "week" ? "· 26 semanas" : "· todo"}</span></h2></div>
+          <div className="section-head"><h2 className="h2">Por tipo <span className="muted" style={{ fontWeight: 400, fontSize: 13 }}>· {per.curLabel}</span></h2></div>
           <div className="bytype">
             {s?.by_type.length ? s.by_type.map((t) => (
               <div key={t.type_key} className="bt-row">
@@ -139,7 +126,7 @@ export default function Focus() {
                   <div className="bt-bar"><i style={{ width: `${((key === "cycling" ? t.seconds : t.km) / maxBy) * 100}%`, background: typeMeta(t.type_key).color }} /></div>
                 </div>
               </div>
-            )) : <div className="muted">Sin datos con estos filtros.</div>}
+            )) : <div className="muted">Sin actividades en este periodo.</div>}
           </div>
         </div>
       </section>
@@ -153,7 +140,7 @@ export default function Focus() {
       <section className="section enter" style={{ ["--i" as string]: 5 }}>
         <div className="section-head">
           <h2 className="h2">Actividades {list.data ? <span className="muted" style={{ fontWeight: 400 }}>· {list.data.total}</span> : null}</h2>
-          <Link to={`/activities?type=${(types.length ? types : grp?.types ?? []).join(",")}`} className="btn">Ver en lista →</Link>
+          <Link to={`/activities?type=${(types.length ? types : grp?.types ?? []).join(",")}&from=${per.cur.from}&to=${per.cur.to}`} className="btn">Ver en lista →</Link>
         </div>
         {list.data ? <ActivityTable items={list.data.items} /> : <div className="skeleton" style={{ height: 300 }} />}
       </section>

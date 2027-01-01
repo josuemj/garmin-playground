@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hms, parsePace, paceSec, currentVsPrevious, duration, kmh, monthRange, pace, pctDelta, periodLabel, speedLabel } from "./format";
+import { hms, parsePace, paceSec, currentVsPrevious, periodWindow, duration, kmh, monthRange, pace, pctDelta, periodLabel, speedLabel } from "./format";
 
 describe("format", () => {
   it("pace m/s → min/km", () => {
@@ -40,5 +40,15 @@ describe("format", () => {
     expect(paceSec(330)).toBe("5:30");
     expect(hms(7122)).toBe("1:58:42");
     expect(hms(1476)).toBe("24:36");
+  });
+
+  it("periodWindow: el periodo en curso usa los días transcurridos; uno pasado va completo contra el anterior", () => {
+    const today = new Date(2026, 11, 31); // jueves 31-dic
+    expect(periodWindow("week", "2026-12-28", today)).toMatchObject({ isCurrent: true, cur: { from: "2026-12-28", to: "2026-12-31" } });
+    expect(periodWindow("week", "2026-12-14", today)).toMatchObject({ isCurrent: false, cur: { from: "2026-12-14", to: "2026-12-20" }, prev: { from: "2026-12-07", to: "2026-12-13" } });
+    expect(periodWindow("month", "2026-11-01", today)).toMatchObject({ cur: { from: "2026-11-01", to: "2026-11-30" }, prev: { from: "2026-10-01", to: "2026-10-31" } });
+    expect(periodWindow("month", "2026-01-01", today).prev).toEqual({ from: "2025-12-01", to: "2025-12-31" }); // cruza de año
+    expect(periodWindow("year", "2025-01-01", today)).toMatchObject({ cur: { from: "2025-01-01", to: "2025-12-31" }, prev: { from: "2024-01-01", to: "2024-12-31" } });
+    expect(periodWindow("year", "2026-01-01", today).isCurrent).toBe(true);
   });
 });
