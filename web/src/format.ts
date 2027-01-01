@@ -76,13 +76,6 @@ export function periodLabel(g: Granularity, start: string): string {
   if (g === "month") return `${monthName(d.getMonth() + 1, false)} ${String(d.getFullYear()).slice(2)}`;
   return `${d.getDate()} ${monthName(d.getMonth() + 1, false)}`;
 }
-/** Desde cuándo pedir las barras pequeñas de una tarjeta */
-export function sparkFrom(g: Granularity, today = new Date()): string {
-  if (g === "week") return ymd(addDays(today, -((today.getDay() + 6) % 7) - 7 * 9));
-  if (g === "month") return ymd(new Date(today.getFullYear(), today.getMonth() - 6, 1));
-  return `${today.getFullYear() - 3}-01-01`;
-}
-
 /** segundos por km → "5:30" */
 export const paceSec = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
 /** "5:30" o "5.5" → segundos por km; null si no es válido */
