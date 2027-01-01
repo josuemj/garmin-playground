@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import ActivityTable from "../components/ActivityTable";
+import FilterModal from "../components/FilterModal";
+import { modalFilterCount, modalToParams } from "../activityFilters";
 import { typeLabel } from "../format";
-import { TypeIcon, typeMeta } from "../typeMeta";
+import { GROUP_META, TypeIcon, typeMeta } from "../typeMeta";
 
 const LIMIT = 25;
 
@@ -13,11 +15,12 @@ const LIMIT = 25;
 export default function Activities() {
   const [sp, setSp] = useSearchParams();
   const types = sp.get("type")?.split(",").filter(Boolean) ?? [];
+  const group = sp.get("group") ?? "";
   const date_from = sp.get("from") ?? "", date_to = sp.get("to") ?? "", min_km = sp.get("min_km") ?? "";
   const offset = Number(sp.get("offset") ?? 0);
   const urlQ = sp.get("q") ?? "";
-  const activeCount = types.length + (date_from ? 1 : 0) + (date_to ? 1 : 0) + (min_km ? 1 : 0);
-  const [open, setOpen] = useState(activeCount > 0);
+  const activeCount = modalFilterCount({ date_from, date_to, min_km });
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState(urlQ);
   const input = useRef<HTMLInputElement>(null);
   const loc = useLocation();
@@ -30,6 +33,7 @@ export default function Activities() {
     setSp(n, { replace: true });
   };
   const toggle = (t: string) => set({ type: (types.includes(t) ? types.filter((x) => x !== t) : [...types, t]).join(",") || null });
+  const pick = (g: string) => set({ group: g || null, type: null }); // cambiar de enfoque reinicia los tipos
 
   // búsqueda con debounce: escribir actualiza la URL 250 ms después de la última tecla
   useEffect(() => {
@@ -41,13 +45,15 @@ export default function Activities() {
   useEffect(() => { setText(urlQ); }, [urlQ]);
 
   const typesQ = useQuery({ queryKey: ["types"], queryFn: api.types });
+  const groupsQ = useQuery({ queryKey: ["groups"], queryFn: api.groups });
+  const groupTypes = groupsQ.data?.find((g) => g.key === group)?.types ?? [];
   const q = useQuery({
-    queryKey: ["activities", { q: urlQ, types, date_from, date_to, min_km, offset }],
-    queryFn: () => api.activities({ q: urlQ, type: types, date_from, date_to, min_km, limit: LIMIT, offset }),
+    queryKey: ["activities", { q: urlQ, group, types, date_from, date_to, min_km, offset }],
+    queryFn: () => api.activities({ q: urlQ, group, type: types, date_from, date_to, min_km, limit: LIMIT, offset }),
     placeholderData: (p) => p,
   });
   const total = q.data?.total ?? 0;
-  const filtered = urlQ || types.length || date_from || date_to || min_km;
+  const filtered = urlQ || group || types.length || date_from || date_to || min_km;
 
   return (
     <>
@@ -59,36 +65,38 @@ export default function Activities() {
         {filtered ? <button className="btn" onClick={() => setSp({}, { replace: true })}>Limpiar filtros</button> : null}
       </div>
 
-      <div className="searchbar enter" style={{ ["--i" as string]: 1 }}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        <input id="search" ref={input} type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por nombre, lugar o tipo… (Trail, San José, ciclismo)" autoComplete="off" aria-label="Buscar actividades"
-          onKeyDown={(e) => { if (e.key === "Escape") { setText(""); set({ q: null }); } }} />
-        {text && <button className="clear" onClick={() => { setText(""); set({ q: null }); input.current?.focus(); }} aria-label="Borrar búsqueda">×</button>}
+      <div className="act-tools enter" style={{ ["--i" as string]: 1 }}>
+        <div className="searchbar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input id="search" ref={input} type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="Buscar por nombre, lugar o tipo… (Trail, San José, ciclismo)" autoComplete="off" aria-label="Buscar actividades"
+            onKeyDown={(e) => { if (e.key === "Escape") { setText(""); set({ q: null }); } }} />
+          {text && <button className="clear" onClick={() => { setText(""); set({ q: null }); input.current?.focus(); }} aria-label="Borrar búsqueda">×</button>}
+        </div>
+        <button className="btn filters-btn" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          <SlidersHorizontal size={16} aria-hidden />Filtros{activeCount > 0 && <span className="n">{activeCount}</span>}
+        </button>
       </div>
 
-      <div className="card enter" style={{ ["--i" as string]: 1, padding: "14px 20px", marginBottom: 20 }}>
-      <button className="filters-toggle" aria-expanded={open} aria-controls="filters-panel" onClick={() => setOpen((o) => !o)}>
-        Filtros{activeCount > 0 && <span className="n">{activeCount}</span>}
-        <ChevronDown size={18} aria-hidden />
-      </button>
-      <div id="filters-panel" className="filters-panel" data-open={open}><div>
-      <div className="filters">
-        <div className="field chips-field">
-          <label>Tipo</label>
-          <div className="chips">
-            {typesQ.data?.map((t) => (
-              <button key={t.type_key} className="chip typed" aria-pressed={types.includes(t.type_key)} onClick={() => toggle(t.type_key)} style={{ ["--tc" as string]: typeMeta(t.type_key).color }}>
-                <TypeIcon type={t.type_key} size={22} />{typeLabel(t.type_key)}<span className="n">{t.count}</span>
-              </button>
-            ))}
-          </div>
+      <div className="focus-strip enter" role="group" aria-label="Enfoque" style={{ ["--i" as string]: 1 }}>
+        {[{ key: "", label: "Todo", Icon: LayoutGrid, color: "var(--blue)", count: undefined as number | undefined },
+          ...(groupsQ.data ?? []).map((g) => { const m = GROUP_META[g.key] ?? GROUP_META.other; return { key: g.key, label: g.label, Icon: m.Icon, color: m.color, count: g.count }; })].map((g) => (
+          <button key={g.key || "all"} className="strip-cell" aria-pressed={group === g.key} onClick={() => pick(g.key)} style={{ ["--tc" as string]: g.color }}>
+            <g.Icon size={18} strokeWidth={2.1} aria-hidden /><span className="strip-label">{g.label}</span>{g.count != null && <span className="n">{g.count}</span>}
+          </button>
+        ))}
+      </div>
+      {group && (
+        <div className="chips type-pills enter" aria-label="Tipos">
+          {typesQ.data?.filter((t) => groupTypes.includes(t.type_key)).map((t) => (
+            <button key={t.type_key} className="chip typed" aria-pressed={types.includes(t.type_key)} onClick={() => toggle(t.type_key)} style={{ ["--tc" as string]: typeMeta(t.type_key).color }}>
+              <TypeIcon type={t.type_key} size={22} />{typeLabel(t.type_key)}<span className="n">{t.count}</span>
+            </button>
+          ))}
         </div>
-        <div className="field"><label htmlFor="from">Desde</label><input id="from" type="date" value={date_from} onChange={(e) => set({ from: e.target.value })} /></div>
-        <div className="field"><label htmlFor="to">Hasta</label><input id="to" type="date" value={date_to} onChange={(e) => set({ to: e.target.value })} /></div>
-        <div className="field"><label htmlFor="mk">Mín. km</label><input id="mk" type="number" min={0} step={1} value={min_km} onChange={(e) => set({ min_km: e.target.value })} /></div>
-      </div>
-      </div></div>
-      </div>
+      )}
+
+      <FilterModal open={open} value={{ date_from, date_to, min_km }} onClose={() => setOpen(false)}
+        onApply={(v) => { set(modalToParams(v)); setOpen(false); }} />
 
       {q.isError && <div className="error">No se pudo cargar la API.</div>}
       <div className="enter" style={{ ["--i" as string]: 2, opacity: q.isFetching && q.isPlaceholderData ? 0.6 : 1, transition: "opacity 150ms ease" }}>

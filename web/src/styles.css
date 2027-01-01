@@ -512,15 +512,37 @@ main:has(.chat-layout) > .wrap { max-width: none; padding: 0; }
 .focus-accent .card, .focus-accent .tile:not(.hl), .focus-accent .chart-row { border-top: 2px solid var(--c); }
 .focus-accent .eyebrow { color: var(--c); }
 
-/* ── Filtros plegables (Actividades) ─────────────── */
-.filters-toggle { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
-.filters-toggle .n { font-family: var(--font-mono); font-size: 11px; background: var(--blue); color: #fff; border-radius: 999px; padding: 1px 8px; }
-.filters-toggle svg { margin-left: auto; color: var(--muted); transition: transform 220ms var(--ease-out); }
-.filters-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.filters-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 260ms var(--ease-out); }
-.filters-panel[data-open="true"] { grid-template-rows: 1fr; }
-.filters-panel > div { overflow: hidden; min-height: 0; }
-.filters-panel .filters { margin: 18px 0 0; }
+/* ── Actividades: búsqueda + botón Filtros, y el modal ── */
+.act-tools { display: flex; align-items: stretch; gap: 12px; margin-bottom: 14px; }
+.act-tools .searchbar { flex: 1; margin-bottom: 0; min-width: 0; }
+.filters-btn { padding: 0 22px; border-radius: 18px; font-size: 14px; }
+.filters-btn .n { font-family: var(--font-mono); font-size: 11px; background: var(--blue); color: #fff; border-radius: 999px; padding: 1px 8px; }
+.modal { width: min(440px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: var(--r-big); background: var(--card); color: var(--ink); box-shadow: 0 30px 80px -20px rgba(5, 10, 30, 0.8); }
+.modal::backdrop { background: rgba(5, 10, 30, 0.6); backdrop-filter: blur(2px); }
+.modal[open] { animation: rise 180ms var(--ease-out) both; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; padding: 22px 24px 0; }
+.modal-body { display: grid; gap: 16px; padding: 20px 24px; }
+.modal-body .field input { width: 100%; }
+.modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 0 24px 22px; }
+
+/* ── Actividades: franja de enfoques a todo el ancho y fila de tipos ── */
+.focus-strip { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--card); overflow: hidden; }
+.strip-cell { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 14px 10px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.strip-cell:last-child { border-right: 0; }
+.strip-cell svg { flex: none; color: var(--tc); transition: color 150ms ease; }
+.strip-cell .strip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip-cell .n { font-family: var(--font-mono); font-size: 11px; color: var(--meta); }
+@media (hover: hover) and (pointer: fine) { .strip-cell[aria-pressed="false"]:hover { background: color-mix(in srgb, var(--tc) 10%, var(--card)); } }
+.strip-cell[aria-pressed="true"] { background: var(--tc); color: #fff; }
+.strip-cell[aria-pressed="true"] svg, .strip-cell[aria-pressed="true"] .n { color: rgba(255, 255, 255, 0.9); }
+.type-pills { margin-bottom: 14px; }
+@media (max-width: 720px) {
+  .strip-cell { padding: 13px 6px; }
+  .strip-cell .strip-label, .strip-cell .n { display: none; } /* en pantallas angostas solo el ícono: la franja sigue a todo el ancho */
+  .act-tools { flex-wrap: wrap; }
+  .act-tools .searchbar { flex-basis: 100%; }
+  .filters-btn { flex: 1; justify-content: center; padding: 10px 22px; }
+}
 
 /* ── Tema claro: las tarjetas necesitan borde y sombra para separarse del fondo ── */
 :root[data-theme="light"] { --line: #d3dcee; --line-soft: #e6ecf7; }
