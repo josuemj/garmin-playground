@@ -69,6 +69,23 @@ export function currentVsPrevious(g: Granularity, today = new Date()) {
   return { cur: { from: `${y}-01-01`, to: ymd(today) }, prev: { from: `${y - 1}-01-01`, to: ymd(new Date(y - 1, m, Math.min(day, len))) },
     curLabel: String(y), prevLabel: `vs ${y - 1} (al ${day} ${monthName(m + 1, false)})` };
 }
+/** Ventana de un periodo elegido (inicio de semana/mes/año). El periodo en curso se compara con los MISMOS días del anterior;
+ *  uno pasado se muestra completo contra el periodo completo anterior. */
+export function periodWindow(g: Granularity, start: string, today = new Date()) {
+  const now = currentVsPrevious(g, today);
+  if (start === now.cur.from) return { ...now, isCurrent: true };
+  const [y, m, d] = start.split("-").map(Number);
+  const s = new Date(y, m - 1, d);
+  if (g === "week") {
+    return { cur: { from: start, to: ymd(addDays(s, 6)) }, prev: { from: ymd(addDays(s, -7)), to: ymd(addDays(s, -1)) },
+      curLabel: `Semana del ${d} ${monthName(m, false)}`, prevLabel: "vs semana anterior", isCurrent: false };
+  }
+  if (g === "month") {
+    return { cur: { from: start, to: ymd(new Date(y, m, 0)) }, prev: { from: ymd(new Date(y, m - 2, 1)), to: ymd(new Date(y, m - 1, 0)) },
+      curLabel: `${monthName(m)} ${y}`, prevLabel: `vs ${monthName(new Date(y, m - 2, 1).getMonth() + 1)}`, isCurrent: false };
+  }
+  return { cur: { from: start, to: `${y}-12-31` }, prev: { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` }, curLabel: String(y), prevLabel: `vs ${y - 1}`, isCurrent: false };
+}
 /** Etiqueta corta del eje X para el inicio de un periodo ("2026-12-01") */
 export function periodLabel(g: Granularity, start: string): string {
   const d = new Date(start + "T00:00");
