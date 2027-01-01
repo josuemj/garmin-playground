@@ -294,18 +294,18 @@ tr.link { cursor: pointer; }
 .focus-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 1100px) { .focus-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .focus-grid { grid-template-columns: 1fr; } }
-.focus-card { position: relative; overflow: hidden; display: flex; flex-direction: column; border-radius: var(--r-big); padding: 22px; min-height: 300px; isolation: isolate; color: #fff; transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out); }
+.focus-card { position: relative; overflow: hidden; display: flex; flex-direction: column; border-radius: var(--r-big); padding: 22px; min-height: 300px; isolation: isolate; color: #fff; transition: transform 220ms var(--ease-out); }
 .focus-card > * { position: relative; z-index: 1; }
 .focus-card.running { background: var(--navy); }
 .focus-card.cycling { background: #0276b8; }
 .focus-card.walking { background: #0f766e; }
 .focus-card.other { background: var(--other-bg); color: var(--other-fg); }
-/* hover (y foco de teclado): sube, brilla con el color del enfoque y la flecha se vuelve un botón */
+/* hover (y foco de teclado): sube, el ícono se inclina y la flecha se vuelve un botón */
 .focus-card:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; }
 .fc-go { box-sizing: content-box; padding: 6px; border-radius: 50%; }
 .fc-icon { transition: transform 220ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) {
-  .focus-card:hover { transform: translateY(-4px); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 75%, transparent), 0 24px 44px -18px color-mix(in srgb, var(--c) 60%, transparent); }
+  .focus-card:hover { transform: translateY(-4px); }
   .focus-card:hover .fc-go { background: var(--c); color: #fff; opacity: 1; transform: translate(2px, -2px); }
   .focus-card:hover .fc-icon { transform: scale(1.1) rotate(-4deg); }
 }
