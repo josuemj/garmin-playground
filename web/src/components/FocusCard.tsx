@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api, type Group } from "../api";
-import { currentVsPrevious, hours, pctDelta, sparkFrom, type Granularity } from "../format";
+import { currentVsPrevious, hours, pctDelta, type Granularity } from "../format";
 import { GROUP_META } from "../typeMeta";
 import Contours from "./Contours";
 
@@ -20,13 +20,10 @@ export default function FocusCard({ group, g, index }: { group: Group; g: Granul
   const { cur, prev, curLabel, prevLabel } = currentVsPrevious(g);
   const sCur = useQuery({ queryKey: ["summary", "card", group.key, g, "cur"], queryFn: () => api.summary({ group: group.key, date_from: cur.from, date_to: cur.to }) });
   const sPrev = useQuery({ queryKey: ["summary", "card", group.key, g, "prev"], queryFn: () => api.summary({ group: group.key, date_from: prev.from, date_to: prev.to }) });
-  const bars = useQuery({ queryKey: ["series", "card", group.key, g], queryFn: () => api.series(g, { group: group.key, date_from: sparkFrom(g) }) });
 
   const val = sCur.data ? big.get({ ...sCur.data, elevation_m: sCur.data.elevation_m }) : null;
   const pv = sPrev.data ? big.get(sPrev.data) : null;
   const d = val != null && pv != null ? pctDelta(val, pv) : null;
-  const series = bars.data ?? [];
-  const maxV = Math.max(1, ...series.map((m) => big.get(m)));
   const Icon = meta.Icon;
   const c = sCur.data;
 
@@ -43,9 +40,6 @@ export default function FocusCard({ group, g, index }: { group: Group; g: Granul
       <div className="fc-delta">
         {d != null ? <span className={`chip-d ${d >= 0 ? "up" : "down"}`}>{d >= 0 ? "▲" : "▼"} {Math.abs(d).toFixed(0)}%</span> : pv === 0 && val ? <span className="chip-d up">nuevo</span> : null}
         <span>{prevLabel}</span>
-      </div>
-      <div className="fc-spark" aria-hidden>
-        {series.map((m, k) => <i key={m.start} className={k === series.length - 1 ? "on" : ""} style={{ height: `${Math.max(6, (big.get(m) / maxV) * 100)}%`, ["--k" as string]: k }} />)}
       </div>
       <div className="fc-stats">
         {meta.big !== "km" && <div><b>{c ? c.km.toFixed(0) : "—"}</b><span>km</span></div>}
