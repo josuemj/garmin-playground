@@ -301,6 +301,8 @@ tr.link { cursor: pointer; }
 .focus-card.walking { background: #0f766e; }
 .focus-card.other { background: var(--other-bg); color: var(--other-fg); }
 /* hover (y foco de teclado): sube, el ícono se inclina y la flecha se vuelve un botón */
+/* la animación de entrada con fill "both" dejaba transform:none fijo y anulaba el hover; "backwards" solo aplica antes de empezar */
+.focus-card.enter { animation-fill-mode: backwards; }
 .focus-card:focus-visible { outline: 2px solid var(--c); outline-offset: 3px; }
 .fc-go { box-sizing: content-box; padding: 6px; border-radius: 50%; }
 .fc-icon { transition: transform 220ms var(--ease-out); }
