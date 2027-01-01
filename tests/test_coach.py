@@ -52,6 +52,21 @@ def test_volume_ramp_and_current_week(db):
     assert len(v["weeks"]) == 12
 
 
+def test_walking_is_apart_from_running_but_hiking_counts_for_vertical(db):
+    before = (analytics.volume(db, TODAY), analytics.consistency(db, TODAY), analytics.hr_profile(db, TODAY, None)["zone_time_pct_12w"])
+    db.execute(insert(Activity), [act(20, "2026-11-23", "walking", km=8, elev=50, secs=6000, zones=[6000, 0, 0, 0, 0]),
+                                  act(21, "2026-11-24", "walking", km=4, elev=10, secs=3000, zones=[3000, 0, 0, 0, 0]),
+                                  act(22, "2026-11-14", "hiking", km=12, elev=4200, secs=18000)])
+    db.commit()
+    after = (analytics.volume(db, TODAY), analytics.consistency(db, TODAY), analytics.hr_profile(db, TODAY, None)["zone_time_pct_12w"])
+    assert after == before  # volumen, rampa, constancia y zonas de carrera no se mueven
+    w = analytics.walking(db, TODAY)
+    assert w["total"] == {"sessions": 3, "km": 24.0, "hours": 7.5, "elevation_m": 4260}
+    assert w["walking"]["sessions"] == 2 and w["walking"]["km"] == 12.0 and w["hiking"]["elevation_m"] == 4200 and w["last_session"] == "2026-11-24"
+    assert "walking" in analytics.snapshot(db, today=TODAY)
+    assert analytics.records(db)["most_elevation_activity"]["id"] == 22  # el senderismo sí cuenta para la capacidad vertical
+
+
 def test_records_best_efforts_and_hr(db):
     r = analytics.records(db)
     assert r["longest_run"]["km"] == 21.1 and r["longest_trail"] == {"id": 11, "date": "2026-02-01", "km": 60.0, "elevation_m": 3500, "hours": 10.0}
@@ -211,3 +226,10 @@ def test_import_activity_by_id(tmp_path):
         c2 = FakeGarmin(777)
         assert import_activity(db, store, c2, 777)["already_in_db"] and c2.calls == []  # no vuelve a llamar a Garmin
         assert "no es de este atleta" in import_activity(db, store, FakeGarmin(5, owned=False), 5)["error"]
+
+
+def test_tool_group_enum_matches_groups():
+    from garmin_playground.coach.tools import TOOLS
+    from garmin_playground.groups import GROUPS
+    enum = next(t for t in TOOLS if t["name"] == "get_activities")["input_schema"]["properties"]["group"]["enum"]
+    assert enum == [g["key"] for g in GROUPS if g["key"] in enum] and set(enum) == {g["key"] for g in GROUPS}

@@ -32,7 +32,8 @@ export function TypeIcon({ type, size = 36 }: { type: string; size?: number }) {
 
 // Colores y presentación de cada enfoque del dashboard
 export const GROUP_META: Record<string, { Icon: LucideIcon; color: string; big: "km" | "seconds" | "sessions"; blurb: string }> = {
-  running: { Icon: Footprints, color: "#ff5a36", big: "km", blurb: "Running, trail, cinta, caminata y senderismo" },
+  running: { Icon: Footprints, color: "#ff5a36", big: "km", blurb: "Running, trail y cinta" },
+  walking: { Icon: PersonStanding, color: "#14b8a6", big: "seconds", blurb: "Caminata y senderismo, aparte de correr" },
   cycling: { Icon: Bike, color: "#0ea5e9", big: "seconds", blurb: "Ruta, indoor y MTB" },
   other: { Icon: Dumbbell, color: "#e11d48", big: "sessions", blurb: "Fuerza, cardio, elíptica y más" },
 };

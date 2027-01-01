@@ -291,13 +291,13 @@ tr.link { cursor: pointer; }
 .card.tint { background: linear-gradient(180deg, var(--tint), var(--card) 70%); }
 
 /* ── Tarjetas de enfoque (dashboard) ─────────────── */
-.focus-grid { display: grid; grid-template-columns: 1.25fr 1.25fr 1fr; gap: 16px; }
-@media (max-width: 1000px) { .focus-grid { grid-template-columns: 1fr 1fr; } .focus-grid > :last-child { grid-column: 1 / -1; } }
-@media (max-width: 640px) { .focus-grid { grid-template-columns: 1fr; } }
+.focus-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 720px) { .focus-grid { grid-template-columns: 1fr; } }
 .focus-card { position: relative; overflow: hidden; display: flex; flex-direction: column; border-radius: var(--r-big); padding: 26px; min-height: 380px; isolation: isolate; color: #fff; transition: transform 200ms var(--ease-out); }
 .focus-card > * { position: relative; z-index: 1; }
 .focus-card.running { background: var(--navy); }
 .focus-card.cycling { background: #0276b8; }
+.focus-card.walking { background: #0f766e; }
 .focus-card.other { background: var(--other-bg); color: var(--other-fg); }
 @media (hover: hover) and (pointer: fine) { .focus-card:hover { transform: translateY(-3px); } .focus-card:hover .fc-go { transform: translate(2px, -2px); opacity: 1; } }
 .focus-card:active { transform: scale(0.99); }

@@ -13,7 +13,9 @@ from ..stats import bucket_series
 from .pace_zones import (ZONE_PCT, build_curve, fetch_run_samples, hr_zones, terrain_samples)
 from .predict import predict_race
 
-RUN = group_types("running") or []
+RUN = group_types("running") or []    # correr: running, trail y cinta (lo que carga tendones y define volumen y rampa)
+WALK = group_types("walking") or []   # caminata y senderismo: van aparte, no suman al volumen de carrera
+VERT = RUN + ["hiking"]               # capacidad vertical: el senderismo con desnivel también cuenta para una carrera de montaña
 STD_DISTANCES = {"5000": 5.0, "10000": 10.0, "21098": 21.0975, "42195": 42.195}
 _CACHE: dict[tuple, dict] = {}
 
@@ -35,7 +37,7 @@ def freshness(db: Session, today: date) -> dict:
 
 
 def volume(db: Session, today: date) -> dict:
-    """Volumen del grupo running (running, trail, cinta, caminata, senderismo) por semana y su rampa."""
+    """Volumen de carrera (running, trail y cinta; sin caminatas) por semana y su rampa."""
     first = _monday(today) - timedelta(weeks=26)
     rows = db.scalars(select(Activity).where(Activity.type_key.in_(RUN), Activity.start_time >= datetime.combine(first, datetime.min.time()))).all()
     weeks = bucket_series(rows, "week", first, today)
@@ -71,8 +73,8 @@ def records(db: Session) -> dict:
         return db.execute(select(Activity).where(Activity.type_key.in_(types), col.is_not(None)).order_by(col.desc()).limit(1)).scalar()
 
     run, trail = top(["running"], Activity.distance_m), top(["trail_running"], Activity.distance_m)
-    elev = top(RUN, Activity.elevation_gain_m)
-    rows = db.scalars(select(Activity).where(Activity.type_key.in_(RUN))).all()
+    elev = top(VERT, Activity.elevation_gain_m)
+    rows = db.scalars(select(Activity).where(Activity.type_key.in_(VERT))).all()
     weeks = sorted(bucket_series(rows, "week", min((a.start_time.date() for a in rows), default=date.today()), date.today()),
                    key=lambda w: -w["elevation_m"])[:1]
     fmt = lambda a: None if a is None else {"id": a.id, "date": a.start_time.date().isoformat(), "km": round((a.distance_m or 0) / 1000, 1),
@@ -113,6 +115,21 @@ def hr_profile(db: Session, today: date, max_hr_override: int | None) -> dict:
             "max_hr_source": "perfil" if max_hr_override else "p99 observado", "zones": hr_zones(used),
             "zone_time_pct_12w": pct, "easy_pct": pct[0] + pct[1], "moderate_pct": pct[2], "hard_pct": pct[3] + pct[4],
             "note": "las zonas son % de la FC máx. (50-60-70-80-90); las zonas de tu reloj pueden diferir"}
+
+
+def walking(db: Session, today: date, weeks: int = 12) -> dict:
+    """Caminatas y senderismo de las últimas `weeks` semanas, aparte del running (no suman a su volumen ni a su rampa)."""
+    since = datetime.combine(_monday(today) - timedelta(weeks=weeks), datetime.min.time())
+    rows = db.scalars(select(Activity).where(Activity.type_key.in_(WALK), Activity.start_time >= since)).all()
+
+    def tot(rs: list[Activity]) -> dict:
+        return {"sessions": len(rs), "km": round(sum(a.distance_m or 0 for a in rs) / 1000, 1),
+                "hours": round(sum(a.duration_s or 0 for a in rs) / 3600, 1), "elevation_m": round(sum(a.elevation_gain_m or 0 for a in rs))}
+
+    last = db.scalar(select(func.max(Activity.start_time)).where(Activity.type_key.in_(WALK)))
+    return {"window_weeks": weeks, "total": tot(rows), **{t: tot([a for a in rows if a.type_key == t]) for t in WALK},
+            "last_session": last.date().isoformat() if last else None,
+            "note": "no se suman al volumen ni a la rampa de running: cuentan como tiempo de pie y recuperación activa; el senderismo con desnivel sí suma a la capacidad vertical"}
 
 
 def gym(db: Session, today: date) -> dict:
@@ -182,7 +199,7 @@ def snapshot(db: Session, max_hr_override: int | None = None, today: date | None
     preds = {k: predict_race(be, d, 0.0) for k, d in STD_DISTANCES.items() if be}
     return {"freshness": freshness(db, today), "volume": volume(db, today), "consistency": consistency(db, today),
             "records": rec, "best_efforts": be, "hr": hrp, "efficiency": efficiency(db, today, hrp["max_hr_used"]),
-            "gym": gym(db, today), "weight": weight(db),
+            "walking": walking(db, today), "gym": gym(db, today), "weight": weight(db),
             "predictions_flat": {k: {"seconds": p["seconds"], "range_s": p["range_s"]} for k, p in preds.items() if p.get("ok")}}
 
 

@@ -38,14 +38,15 @@ def _tool(name: str, description: str, properties: dict | None = None, required:
 
 
 _FILTERS = {
-    "group": {"type": "string", "enum": ["running", "cycling", "other"], "description": "Enfoque: running (incluye trail, cinta, caminata, senderismo), cycling u other (fuerza, cardio…)"},
+    "group": {"type": "string", "enum": ["running", "walking", "cycling", "other"], "description": "Enfoque: running (correr, trail y cinta), walking (caminata y senderismo, aparte de correr), cycling u other (fuerza, cardio…)"},
     "type": {"type": "string", "description": "Tipo exacto de Garmin, p. ej. trail_running, strength_training, treadmill_running"},
     "date_from": {"type": "string", "description": "YYYY-MM-DD"}, "date_to": {"type": "string", "description": "YYYY-MM-DD"},
 }
 
 TOOLS: list[dict] = [
-    _tool("get_athlete_snapshot", "Foto completa de la capacidad actual: frescura de datos, volumen y rampa, constancia, récords, mejores marcas, "
-          "zonas de FC y distribución, eficiencia aeróbica, gym, peso y predicciones en plano. Llámala primero para cualquier análisis o plan."),
+    _tool("get_athlete_snapshot", "Foto completa de la capacidad actual: frescura de datos, volumen y rampa de carrera, constancia, récords, mejores marcas, "
+          "zonas de FC y distribución, eficiencia aeróbica, caminatas y senderismo (aparte, no suman al volumen de carrera), gym, peso y predicciones en plano. "
+          "Llámala primero para cualquier análisis o plan."),
     _tool("get_activities", "Lista actividades recientes con filtros (más nuevas primero). Úsala para ver sesiones concretas.",
           {**_FILTERS, "min_km": {"type": "number"}, "min_elev": {"type": "number", "description": "desnivel positivo mínimo (m)"},
            "q": {"type": "string", "description": "texto en nombre o lugar"}, "limit": {"type": "integer", "description": "máx. 40, por defecto 15"}}),

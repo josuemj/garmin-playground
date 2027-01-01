@@ -182,6 +182,7 @@ def test_groups_summary_monthly_and_elevation_filter(env):
     c = TestClient(create_app(sessions, store))
     g = {x["key"]: x for x in c.get("/api/groups").json()}
     assert "trail_running" in g["running"]["types"] and "indoor_cycling" in g["cycling"]["types"]
+    assert "walking" not in g["running"]["types"] and g["walking"]["types"] == ["walking", "hiking"]  # caminar no cuenta como correr
     assert g["running"]["count"] == 1 and g["cycling"]["count"] == 1 and g["other"]["count"] == 1
     assert c.get("/api/activities?group=cycling").json()["total"] == 1
     assert c.get("/api/activities?group=nope").status_code == 404
