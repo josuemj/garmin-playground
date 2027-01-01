@@ -329,10 +329,6 @@ tr.link { cursor: pointer; }
 .focus-hero { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; background: color-mix(in srgb, var(--c) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--card)); border-radius: var(--r-big); padding: 26px 30px; margin-bottom: 16px; }
 .fh-icon { width: 68px; height: 68px; border-radius: 20px; display: grid; place-items: center; background: var(--c); color: #fff; flex: none; }
 .filters-card { display: grid; gap: 22px; margin-bottom: 16px; }
-.ranges { display: flex; gap: 28px; flex-wrap: wrap; }
-.pair { display: flex; align-items: center; gap: 8px; }
-.pair input { width: 96px; }
-.pair span { color: var(--meta); }
 .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
 @media (max-width: 1000px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 520px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
